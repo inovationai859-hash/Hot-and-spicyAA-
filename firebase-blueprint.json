@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered customer profile with contact information, preferences, and loyalty totals",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "phoneVerified": { "type": "boolean" },
+        "authProvider": { "type": "string", "enum": ["email", "phone", "google"] },
+        "address": { "type": "string", "maxLength": 250 },
+        "is18Plus": { "type": "boolean" },
+        "dietaryPreference": {
+          "type": "string",
+          "enum": ["all", "veg", "non-veg"],
+          "description": "User's global menu dietary filter preference"
+        },
+        "loyaltyPoints": { "type": "number", "description": "Current available loyalty point balance calculated from order history" },
+        "earnedPoints": { "type": "number", "description": "Lifetime points earned from non-cancelled orders" },
+        "spentPoints": { "type": "number", "description": "Total points redeemed for reward vouchers" },
+        "loyaltyTier": { "type": "string", "maxLength": 40, "description": "Current loyalty tier name" },
+        "loyaltyUpdatedAt": { "type": "string", "maxLength": 50, "description": "ISO timestamp of last loyalty calculation" },
+        "admin": { "type": "boolean", "description": "Optional Firestore admin flag controlled only by trusted administrators" },
+        "role": { "type": "string", "enum": ["customer", "admin"], "description": "Optional role designation" },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "lastLoginAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "LoyaltyVoucher": {
+      "title": "LoyaltyVoucher",
+      "description": "Redeemed loyalty reward voucher owned by a customer",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "rewardId": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["dining", "ps5", "pool", "any"] },
+        "code": { "type": "string", "maxLength": 40 },
+        "discountAmount": { "type": "number" },
+        "pointsCost": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "userId", "rewardId", "title", "category", "code", "discountAmount", "pointsCost", "createdAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Table or gaming slot reservation request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 250 },
+        "bookingType": { "type": "string", "enum": ["dining", "ps5", "pool", "combo_deal"] },
+        "poolDuration": { "type": "string", "enum": ["15min", "30min"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "guests": { "type": "number" },
+        "specialRequests": { "type": "string", "maxLength": 300 },
+        "voucherCode": { "type": "string", "maxLength": 40 },
+        "discountAmount": { "type": "number" },
+        "rewardTitle": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Confirmed", "Completed", "Cancelled"] },
+        "is18Confirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "name", "phone", "bookingType", "date", "timeSlot", "is18Confirmed"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer food combo and menu order placed via Website, WhatsApp, or Counter Walk-In",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerEmail": { "type": "string", "maxLength": 120 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 250 },
+        "diningMode": { "type": "string", "enum": ["dine-in", "takeaway"] },
+        "itemsSummary": { "type": "string", "maxLength": 2000 },
+        "subtotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Preparing", "Ready", "Completed", "Delivered", "Cancelled"] },
+        "is18Confirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "customerName", "phone", "address", "subtotal", "status", "is18Confirmed"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public storefront operational settings, gaming lounge rates, and reel visibility state",
+      "type": "object",
+      "properties": {
+        "gamingRates": { "type": "object" },
+        "venueSettings": { "type": "object" },
+        "loungePerfMonitorEnabled": { "type": "boolean" },
+        "hiddenInstagramIds": { "type": "array" },
+        "catalogSeeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Live kitchen menu dish with price, stock availability, and optional compressed photo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "chapter": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "price": { "type": "number" },
+        "description": { "type": "string", "maxLength": 500 },
+        "isVeg": { "type": "boolean" },
+        "isSpicy": { "type": "boolean" },
+        "imageKey": { "type": "string", "enum": ["momos", "tandoor", "pizza", "burger", "noodles", "frappe"] },
+        "imageUrl": { "type": "string", "maxLength": 450000 },
+        "inStock": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "chapter", "name", "price", "isVeg", "isSpicy", "imageKey", "inStock"]
+    },
+    "InstagramReel": {
+      "title": "InstagramReel",
+      "description": "Curated Instagram video reel entry or built-in reel custom poster override",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reelUrl": { "type": "string", "maxLength": 500 },
+        "permalink": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 100 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "imageKey": { "type": "string", "enum": ["momos", "tandoor", "pizza", "burger", "noodles", "frappe", "pool", "ps5", "store", "combos"] },
+        "thumbnailUrl": { "type": "string", "maxLength": 450000 },
+        "mediaUrl": { "type": "string", "maxLength": 450000 },
+        "embedUrl": { "type": "string", "maxLength": 500 },
+        "mediaType": { "type": "string", "enum": ["IMAGE", "VIDEO", "REEL"] },
+        "duration": { "type": "string", "maxLength": 20 },
+        "views": { "type": "number" },
+        "likes": { "type": "number" },
+        "comments": { "type": "number" },
+        "isCustom": { "type": "boolean" },
+        "timestamp": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "category", "imageKey"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Authorized administrator registry entry keyed by Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "superadmin"] },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit trail recording price, booking, order, and venue changes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 100 },
+        "targetCollection": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 600 },
+        "adminUid": { "type": "string", "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 120 },
+        "timestamp": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "action", "targetCollection", "details", "adminUid", "timestamp"]
+    },
+    "DiagnosticProbe": {
+      "title": "DiagnosticProbe",
+      "description": "Real-time Firestore read/write verification event used inside AdminDiagnostic Firestore Activity tab",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["active", "verified"] },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "note", "status", "createdByUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document containing persistent user info and saved address"
+    },
+    "/users/{userId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/LoyaltyVoucher" },
+      "description": "Customer redeemed loyalty reward vouchers"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Authorized administrator registry allowing a signed-in user to verify only their own admin access"
+    },
+    "/AuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Read-only / append-only administrative activity log"
+    },
+    "/diagnostic_activity/{probeId}": {
+      "schema": { "$ref": "#/entities/DiagnosticProbe" },
+      "description": "Admin-only real-time diagnostic sample collection for verifying live read/write access"
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Reservation records for dining tables and gaming arena slots"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Order records for combo meals and a la carte favorites"
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public storefront configuration including gaming rates, venue details, and 3D FPS toggle"
+    },
+    "/catalog_items/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Live kitchen menu catalog items with compressed product photos"
+    },
+    "/instagram_reels/{reelId}": {
+      "schema": { "$ref": "#/entities/InstagramReel" },
+      "description": "Instagram carousel custom reels and custom poster overrides"
+    }
+  }
+}

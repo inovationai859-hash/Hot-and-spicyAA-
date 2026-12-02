@@ -1,0 +1,432 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdminUser() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
+        (
+          request.auth.token.email_verified == true && (
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+            (
+              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.admin == true
+            )
+          )
+        )
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'email'])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'phoneVerified', 'authProvider',
+          'address', 'is18Plus', 'dietaryPreference', 'loyaltyPoints', 'earnedPoints',
+          'spentPoints', 'loyaltyTier', 'loyaltyUpdatedAt', 'admin', 'role',
+          'createdAt', 'lastLoginAt'
+        ])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 20))
+        && (!('phoneVerified' in data) || data.phoneVerified is bool)
+        && (!('authProvider' in data) || data.authProvider in ['email', 'phone', 'google'])
+        && (!('address' in data) || (data.address is string && data.address.size() <= 250))
+        && (!('is18Plus' in data) || data.is18Plus is bool)
+        && (!('dietaryPreference' in data) || (data.dietaryPreference is string && data.dietaryPreference.size() <= 16 && data.dietaryPreference in ['all', 'veg', 'non-veg']))
+        && (!('loyaltyPoints' in data) || (data.loyaltyPoints is number && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 10000000))
+        && (!('earnedPoints' in data) || (data.earnedPoints is number && data.earnedPoints >= 0 && data.earnedPoints <= 10000000))
+        && (!('spentPoints' in data) || (data.spentPoints is number && data.spentPoints >= 0 && data.spentPoints <= 10000000))
+        && (!('loyaltyTier' in data) || (data.loyaltyTier is string && data.loyaltyTier.size() <= 40))
+        && (!('loyaltyUpdatedAt' in data) || (data.loyaltyUpdatedAt is string && data.loyaltyUpdatedAt.size() <= 50))
+        && (!('admin' in data) || data.admin is bool)
+        && (!('role' in data) || data.role in ['customer', 'admin'])
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50))
+        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 50));
+    }
+
+    function isValidLoyaltyVoucher(data) {
+      return data.keys().hasAll(['id', 'userId', 'rewardId', 'title', 'category', 'code', 'discountAmount', 'pointsCost', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'rewardId', 'title', 'category', 'code', 'discountAmount', 'pointsCost', 'createdAt'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && data.rewardId is string && data.rewardId.size() > 0 && data.rewardId.size() <= 64
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && data.category in ['dining', 'ps5', 'pool', 'any']
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 40
+        && data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 50000
+        && data.pointsCost is number && data.pointsCost >= 0 && data.pointsCost <= 1000000
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 50;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['userId', 'name', 'phone', 'bookingType', 'date', 'timeSlot', 'is18Confirmed'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'name', 'phone', 'address', 'bookingType',
+          'poolDuration', 'date', 'timeSlot', 'guests', 'specialRequests',
+          'voucherCode', 'discountAmount', 'rewardTitle', 'status',
+          'is18Confirmed', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128))
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 20
+        && (!('address' in data) || (data.address is string && data.address.size() <= 250))
+        && data.bookingType in ['dining', 'ps5', 'pool', 'combo_deal']
+        && (!('poolDuration' in data) || data.poolDuration in ['15min', '30min'])
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 20
+        && data.timeSlot is string && data.timeSlot.size() > 0 && data.timeSlot.size() <= 20
+        && data.is18Confirmed == true
+        && (!('guests' in data) || (data.guests is number && data.guests >= 1 && data.guests <= 30))
+        && (!('specialRequests' in data) || (data.specialRequests is string && data.specialRequests.size() <= 300))
+        && (!('voucherCode' in data) || (data.voucherCode is string && data.voucherCode.size() <= 40))
+        && (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 50000))
+        && (!('rewardTitle' in data) || (data.rewardTitle is string && data.rewardTitle.size() <= 120))
+        && (!('status' in data) || data.status in ['Confirmed', 'Completed', 'Cancelled'])
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50));
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['userId', 'customerName', 'phone', 'address', 'subtotal', 'status', 'is18Confirmed'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'customerEmail', 'customerName', 'phone',
+          'address', 'diningMode', 'itemsSummary', 'subtotal', 'status',
+          'is18Confirmed', 'createdAt', 'updatedAt'
+        ])
+        && (!('id' in data) || (data.id is string && data.id.size() > 0 && data.id.size() <= 128))
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 120))
+        && data.customerName is string && data.customerName.size() > 0 && data.customerName.size() <= 100
+        && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 20
+        && data.address is string && data.address.size() > 0 && data.address.size() <= 250
+        && (!('diningMode' in data) || data.diningMode in ['dine-in', 'takeaway'])
+        && (!('itemsSummary' in data) || (data.itemsSummary is string && data.itemsSummary.size() <= 2000))
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000
+        && data.status in ['Pending', 'Preparing', 'Ready', 'Completed', 'Delivered', 'Cancelled']
+        && data.is18Confirmed == true
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['updatedAt'])
+        && data.keys().hasOnly([
+          'gamingRates', 'venueSettings', 'loungePerfMonitorEnabled',
+          'hiddenInstagramIds', 'catalogSeeded', 'updatedAt'
+        ])
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 50
+        && (!('loungePerfMonitorEnabled' in data) || data.loungePerfMonitorEnabled is bool)
+        && (!('catalogSeeded' in data) || data.catalogSeeded is bool)
+        && (!('hiddenInstagramIds' in data) || (
+          data.hiddenInstagramIds is list &&
+          data.hiddenInstagramIds.size() <= 50 &&
+          (data.hiddenInstagramIds.size() == 0 || (data.hiddenInstagramIds[0] is string && data.hiddenInstagramIds[0].size() <= 128))
+        ))
+        && (!('gamingRates' in data) || (
+          data.gamingRates is map &&
+          data.gamingRates.keys().hasAll(['pool15Price', 'pool30Price', 'ps5HourlyPrice']) &&
+          data.gamingRates.keys().hasOnly(['pool15Price', 'pool30Price', 'ps5HourlyPrice']) &&
+          data.gamingRates.pool15Price is number && data.gamingRates.pool15Price >= 0 && data.gamingRates.pool15Price <= 100000 &&
+          data.gamingRates.pool30Price is number && data.gamingRates.pool30Price >= 0 && data.gamingRates.pool30Price <= 100000 &&
+          data.gamingRates.ps5HourlyPrice is number && data.gamingRates.ps5HourlyPrice >= 0 && data.gamingRates.ps5HourlyPrice <= 100000
+        ))
+        && (!('venueSettings' in data) || (
+          data.venueSettings is map &&
+          data.venueSettings.keys().hasAll([
+            'openingTime', 'closingTime', 'kitchenLastOrder', 'whatsappNumber',
+            'address', 'instagramHandle', 'instagramUrl', 'youtubeUrl', 'facebookUrl'
+          ]) &&
+          data.venueSettings.keys().hasOnly([
+            'openingTime', 'closingTime', 'kitchenLastOrder', 'whatsappNumber',
+            'address', 'instagramHandle', 'instagramUrl', 'youtubeUrl', 'facebookUrl'
+          ]) &&
+          data.venueSettings.openingTime is string && data.venueSettings.openingTime.size() <= 40 &&
+          data.venueSettings.closingTime is string && data.venueSettings.closingTime.size() <= 40 &&
+          data.venueSettings.kitchenLastOrder is string && data.venueSettings.kitchenLastOrder.size() <= 40 &&
+          data.venueSettings.whatsappNumber is string && data.venueSettings.whatsappNumber.size() <= 30 &&
+          data.venueSettings.address is string && data.venueSettings.address.size() <= 250 &&
+          data.venueSettings.instagramHandle is string && data.venueSettings.instagramHandle.size() <= 60 &&
+          data.venueSettings.instagramUrl is string && data.venueSettings.instagramUrl.size() <= 300 &&
+          data.venueSettings.youtubeUrl is string && data.venueSettings.youtubeUrl.size() <= 300 &&
+          data.venueSettings.facebookUrl is string && data.venueSettings.facebookUrl.size() <= 300
+        ));
+    }
+
+    function isValidCatalogItem(data) {
+      return data.keys().hasAll(['id', 'chapter', 'name', 'price', 'isVeg', 'isSpicy', 'imageKey', 'inStock'])
+        && data.keys().hasOnly([
+          'id', 'chapter', 'name', 'price', 'description',
+          'isVeg', 'isSpicy', 'imageKey', 'imageUrl', 'inStock',
+          'sortOrder', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.chapter is string && data.chapter.size() > 0 && data.chapter.size() <= 64
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.price is number && data.price >= 0 && data.price <= 500000
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.isVeg is bool
+        && data.isSpicy is bool
+        && data.imageKey in ['momos', 'tandoor', 'pizza', 'burger', 'noodles', 'frappe']
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 450000))
+        && data.inStock is bool
+        && (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+    }
+
+    function isValidInstagramReel(data) {
+      return data.keys().hasAll(['id', 'category', 'imageKey'])
+        && data.keys().hasOnly([
+          'id', 'reelUrl', 'permalink', 'category', 'caption', 'imageKey',
+          'thumbnailUrl', 'mediaUrl', 'embedUrl', 'mediaType', 'duration',
+          'views', 'likes', 'comments', 'isCustom', 'timestamp', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && (!('reelUrl' in data) || (data.reelUrl is string && data.reelUrl.size() <= 500))
+        && (!('permalink' in data) || (data.permalink is string && data.permalink.size() <= 500))
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 100
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 500))
+        && data.imageKey in ['momos', 'tandoor', 'pizza', 'burger', 'noodles', 'frappe', 'pool', 'ps5', 'store', 'combos']
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 450000))
+        && (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 450000))
+        && (!('embedUrl' in data) || (data.embedUrl is string && data.embedUrl.size() <= 500))
+        && (!('mediaType' in data) || data.mediaType in ['IMAGE', 'VIDEO', 'REEL'])
+        && (!('duration' in data) || (data.duration is string && data.duration.size() <= 20))
+        && (!('views' in data) || (data.views is number && data.views >= 0 && data.views <= 100000000))
+        && (!('likes' in data) || (data.likes is number && data.likes >= 0 && data.likes <= 100000000))
+        && (!('comments' in data) || (data.comments is number && data.comments >= 0 && data.comments <= 100000000))
+        && (!('isCustom' in data) || data.isCustom is bool)
+        && (!('timestamp' in data) || (data.timestamp is string && data.timestamp.size() <= 50))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 50))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 50));
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'action', 'targetCollection', 'details', 'adminUid', 'timestamp'])
+        && data.keys().hasOnly([
+          'id', 'action', 'targetCollection', 'targetId', 'details', 'adminUid', 'adminEmail', 'timestamp'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 100
+        && data.targetCollection is string && data.targetCollection.size() > 0 && data.targetCollection.size() <= 80
+        && (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128))
+        && data.details is string && data.details.size() > 0 && data.details.size() <= 600
+        && data.adminUid is string && data.adminUid.size() > 0 && data.adminUid.size() <= 128
+        && (!('adminEmail' in data) || (data.adminEmail is string && data.adminEmail.size() <= 120))
+        && data.timestamp is string && data.timestamp.size() > 0 && data.timestamp.size() <= 50;
+    }
+
+    function isValidDiagnosticProbe(data) {
+      return data.keys().hasAll(['id', 'note', 'status', 'createdByUid', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'note', 'status', 'createdByUid', 'createdByEmail', 'createdAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.note is string && data.note.size() > 0 && data.note.size() <= 240
+        && data.status in ['active', 'verified']
+        && data.createdByUid is string && data.createdByUid.size() > 0 && data.createdByUid.size() <= 128
+        && (!('createdByEmail' in data) || (data.createdByEmail is string && data.createdByEmail.size() <= 120))
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 50;
+    }
+
+    // Users Collection: strictly owner-only isolation + admin directory read (blocks self-escalation via admin/role and loyalty inflation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdminUser());
+      allow list: if isAdminUser();
+      allow create: if isValidId(userId)
+        && (isOwner(userId) || isAdminUser())
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && (
+          isAdminUser()
+          || (
+            (!('admin' in incoming()) || incoming().admin == false)
+            && (!('role' in incoming()) || incoming().role == 'customer')
+            && (!('loyaltyPoints' in incoming()) || incoming().loyaltyPoints == 0)
+            && (!('earnedPoints' in incoming()) || incoming().earnedPoints == 0)
+            && (!('spentPoints' in incoming()) || incoming().spentPoints == 0)
+          )
+        );
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && (
+          isAdminUser()
+          || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'email', 'phone', 'phoneVerified', 'authProvider',
+              'address', 'is18Plus', 'dietaryPreference', 'createdAt', 'lastLoginAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdminUser());
+
+      match /vouchers/{voucherId} {
+        allow get: if isValidId(userId) && isValidId(voucherId) && (isOwner(userId) || isAdminUser());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdminUser());
+        allow create: if isValidId(userId)
+          && isValidId(voucherId)
+          && isOwner(userId)
+          && isValidLoyaltyVoucher(incoming())
+          && incoming().userId == userId
+          && incoming().id == voucherId;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(voucherId) && (isOwner(userId) || isAdminUser());
+      }
+    }
+
+    // Administrator Registry: signed-in users may only read their own record to verify admin access; writes permanently blocked from client
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdminUser());
+      allow list: if isAdminUser();
+      allow create, update, delete: if false;
+    }
+
+    // Read-Only / Append-Only Administrative Audit Logs
+    match /AuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdminUser();
+      allow list: if isAdminUser();
+      allow create: if isValidId(logId)
+        && isAdminUser()
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Admin-Only Diagnostic Sample Collection for verifying live read/write access
+    match /diagnostic_activity/{probeId} {
+      allow get: if isValidId(probeId) && isAdminUser();
+      allow list: if isAdminUser();
+      allow create, update: if isValidId(probeId)
+        && isAdminUser()
+        && isValidDiagnosticProbe(incoming())
+        && incoming().id == probeId
+        && incoming().createdByUid == request.auth.uid;
+      allow delete: if isValidId(probeId) && isAdminUser();
+    }
+
+    // Bookings Collection: guest & owner create + owner/admin-only read, update, delete
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (existing().userId == request.auth.uid || isAdminUser());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdminUser());
+      allow create: if isValidId(bookingId)
+        && isValidBooking(incoming())
+        && (
+          (isSignedIn() && (incoming().userId == request.auth.uid || isAdminUser()))
+          || (
+            incoming().userId == 'guest'
+            && (!('id' in incoming()) || incoming().id == bookingId)
+            && (!('status' in incoming()) || incoming().status == 'Confirmed')
+            && !('voucherCode' in incoming())
+            && !('discountAmount' in incoming())
+            && !('rewardTitle' in incoming())
+          )
+        );
+      allow update: if isValidId(bookingId)
+        && isSignedIn()
+        && isValidBooking(incoming())
+        && (
+          isAdminUser()
+          || (
+            existing().userId == request.auth.uid
+            && incoming().userId == existing().userId
+            && (!('status' in existing()) || existing().status == 'Confirmed')
+            && incoming().status == 'Cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+          )
+        );
+      allow delete: if isValidId(bookingId)
+        && isSignedIn()
+        && (existing().userId == request.auth.uid || isAdminUser());
+    }
+
+    // Orders Collection: guest & owner create + owner/admin-only read & status updates
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdminUser());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdminUser());
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && (
+          (isSignedIn() && (incoming().userId == request.auth.uid || isAdminUser()))
+          || (
+            incoming().userId == 'guest'
+            && (!('id' in incoming()) || incoming().id == orderId)
+            && incoming().status == 'Pending'
+          )
+        );
+      allow update: if isValidId(orderId)
+        && isSignedIn()
+        && isValidOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          isAdminUser()
+          || (
+            existing().userId == request.auth.uid
+            && existing().status == 'Pending'
+            && incoming().status == 'Cancelled'
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Public Storefront Configuration (Gaming rates, venue timings/address/social, 3D FPS overlay toggle)
+    match /site_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'public';
+      allow list: if isAdminUser();
+      allow create, update: if isValidId(configId)
+        && configId == 'public'
+        && isAdminUser()
+        && isValidSiteConfig(incoming());
+      allow delete: if false;
+    }
+
+    // Public Menu Catalog Items with optional compressed photo Data URL
+    match /catalog_items/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update: if isValidId(itemId)
+        && isAdminUser()
+        && isValidCatalogItem(incoming())
+        && incoming().id == itemId;
+      allow delete: if isValidId(itemId) && isAdminUser();
+    }
+
+    // Public Instagram Showcase Reels & Custom Poster Overrides
+    match /instagram_reels/{reelId} {
+      allow get: if isValidId(reelId);
+      allow list: if true;
+      allow create, update: if isValidId(reelId)
+        && isAdminUser()
+        && isValidInstagramReel(incoming())
+        && incoming().id == reelId;
+      allow delete: if isValidId(reelId) && isAdminUser();
+    }
+  }
+}

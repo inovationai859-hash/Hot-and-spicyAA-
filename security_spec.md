@@ -1,0 +1,25 @@
+# Security Specification — Hot & Spicy Cloud Firestore
+
+## 1. Data Invariants
+1. **User Profile Integrity & Admin Directory Access:** Every `/users/{userId}` document enforces strict allowlisted keys, validates types and string bounds, enforces `incoming().uid == userId` on create, keeps `uid` immutable on update, blocks standard users from setting or mutating `admin` or `role`, and restricts single-document `get`/`delete` to owners or verified admin (`request.auth.token.admin == true`, `request.auth.token.role == 'admin'`, verified `ADMIN_EMAIL` in `['smdasif665@gmail.com', 'inovationai859@gmail.com']`, `/admins/{uid}`, or `/users/{uid}.admin == true`), while `list` on `/users` is strictly admin-only.
+2. **Administrator Registry (`/admins/{adminId}`):** Client writes (`create`, `update`, `delete`) are permanently denied (`if false`) to prevent self-escalation; signed-in users may only `get` their own `/admins/{uid}` document (`isValidId(adminId) && (isOwner(adminId) || isAdminUser())`) to verify admin status.
+3. **Immutable Audit Logs (`/AuditLogs/{logId}`) & Admin Diagnostic Activity (`/diagnostic_activity/{probeId}`):** Only verified admins may list, inspect, or append `/AuditLogs/{logId}` (`incoming().adminUid == request.auth.uid`), while `update` and `delete` on `/AuditLogs` are permanently denied (`if false`). `/diagnostic_activity` is strictly restricted to verified admins for real-time permission testing.
+4. **Loyalty Voucher Subcollection (`/users/{userId}/vouchers/{voucherId}`):** Owners can create and list only their own vouchers under `users/{userId}`, enforcing valid reward fields (`id`, `userId == userId`, `rewardId`, `title`, `category`, `code`, `discountAmount >= 0`, `pointsCost >= 0`, `createdAt`).
+5. **Booking Integrity:** Every `/bookings/{bookingId}` document requires non-empty `name`, `phone`, valid `bookingType`, valid `date` and `timeSlot`, bounded `guests` (1–30), optional `poolDuration`, and `is18Confirmed == true`.
+6. **Order Integrity & Admin Walk-In Support:** Every `/orders/{orderId}` document enforces bounded `subtotal` (`0 <= subtotal <= 500000`), valid `status`, and `is18Confirmed == true`. Regular customers can only create orders with `incoming().userId == request.auth.uid`; verified admins may also log walk-in counter orders (`userId == 'walkin'` or valid customer ID). Updates mutate only `['status', 'updatedAt']` while locking terminal states (`Cancelled`, `Delivered`, `Completed`) against non-admin mutation.
+7. **Public Storefront Catalog, Reels & Site Config:** `/site_config/public`, `/catalog_items/{itemId}`, and `/instagram_reels/{reelId}` are non-PII storefront data (`allow get`/`list` public) with writes strictly restricted to `isAdminUser()` and image payload size capped at `<= 450000` characters per document to prevent 1 MiB overflow or abuse.
+8. **Path Hardening:** Document IDs across all collections match `^[a-zA-Z0-9_\-]+$` (`1..128` chars), blocking path poisoning.
+
+## 2. Adversarial Test Payloads ("Dirty Dozen+")
+1. **Privilege Escalation via `admin` Flag on User Create/Update:** Writing `{ admin: true }` or `{ role: 'admin' }` onto `/users/u1` as non-admin -> Rejected by `/users/{userId}` rules (`!('admin' in incoming()) || incoming().admin == false` and `affectedKeys().hasOnly(...)`).
+2. **Admin Email Spoofing without `email_verified`:** Claiming `email == 'smdasif665@gmail.com'` with `email_verified: false` (and no claim or DB admin record) -> Rejected by `isAdminUser()`.
+3. **Unauthenticated Customer List:** Calling `getDocs(collection(db, 'users'))` as non-admin -> Rejected by `allow list: if isAdminUser()`.
+4. **Non-Admin Catalog Mutate:** Attempting `setDoc(doc(db, 'catalog_items', 'bm-1'), ...)` as customer -> Rejected by `isAdminUser()`.
+5. **Non-Admin Site Config Mutate:** Updating `site_config/public` as customer -> Rejected by `isAdminUser()`.
+6. **Oversized Image Bomb in Catalog Item:** Writing `imageUrl` > 450KB to `catalog_items/bm-1` -> Rejected by `data.imageUrl.size() <= 450000`.
+7. **Blanket Unscoped List on Orders by Customer:** Listing orders where `userId != request.auth.uid` as customer -> Rejected by `allow list`.
+8. **Negative Order Subtotal / Invalid Status:** Creating `/orders/ORD-1` with `{ subtotal: -50 }` or `{ status: 'FREE' }` -> Rejected by `isValidOrder`.
+9. **Order Tampering via Update:** Customer updating `subtotal` or `itemsSummary` -> Rejected by `affectedKeys().hasOnly(['status', 'updatedAt'])`.
+10. **Path ID Poisoning:** Writing `/catalog_items/..%2Fusers` -> Rejected by `isValidId(itemId)`.
+11. **Voucher Forging Under Another User:** Writing `/users/victim/vouchers/V-1` -> Rejected by `isOwner(userId)` + `incoming().userId == userId`.
+12. **AuditLog Tampering / Deletion & Unlisted Collection Write:** Attempting `updateDoc` or `deleteDoc` on `/AuditLogs/LOG-1` (rejected by `allow update, delete: if false`), writing `/admins/attacker` (rejected by `allow create, update, delete: if false`), or `/secrets/k` (rejected by default-deny `match /{document=**}`).
