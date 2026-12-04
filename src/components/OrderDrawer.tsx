@@ -12,7 +12,6 @@ import {
   MapPin,
   Clock,
   AlertCircle,
-  CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
@@ -21,6 +20,7 @@ import { WhatsAppIcon } from './WhatsAppIcon';
 import { playOrderConfirmed, playWhatsAppClick } from '../utils/sound';
 import { useDialogKeyboard, scrollFocusedInputIntoView } from '../hooks/useDialogKeyboard';
 import { normalizeWhatsAppDigits } from '../lib/venueCatalog';
+import { launchWhatsAppDirectly } from '../lib/whatsapp';
 import { LoungeFloorMap } from './LoungeFloorMap';
 
 interface OrderDrawerProps {
@@ -33,37 +33,6 @@ interface OrderDrawerProps {
 }
 
 const LOUNGE_TABLES = [1, 2, 3, 4, 5, 6] as const;
-
-function launchWhatsAppDirect(url: string): void {
-  try {
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    const isEmbeddedIframe = (() => {
-      try {
-        return window.self !== window.top;
-      } catch {
-        return true;
-      }
-    })();
-
-    if (!isEmbeddedIframe) {
-      window.setTimeout(() => {
-        if (document.visibilityState === 'visible') {
-          window.location.assign(url);
-        }
-      }, 250);
-    }
-  } catch {
-    // Manual fallback link stays visible in confirmedOrder view if browser restricts navigation
-  }
-}
 
 export const OrderDrawer: React.FC<OrderDrawerProps> = ({
   isOpen,
@@ -89,13 +58,6 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
   const [diningMode, setDiningMode] = useState<'dine-in' | 'takeaway'>('dine-in');
   const [is18Confirmed, setIs18Confirmed] = useState(false);
   const [orderError, setOrderError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmedOrder, setConfirmedOrder] = useState<{
-    orderId: string;
-    name: string;
-    total: number;
-    waUrl: string;
-  } | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -105,7 +67,12 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
 
   const subtotal = items.reduce((sum, item) => sum + item.combo.price * item.quantity, 0);
 
-  const handleWhatsAppOrder = async () => {
+  const handleCloseDrawer = () => {
+    setOrderError('');
+    onClose();
+  };
+
+  const handleWhatsAppOrder = () => {
     setOrderError('');
 
     if (items.length === 0) {
@@ -143,9 +110,9 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
       return;
     }
 
-    setIsSubmitting(true);
     const formattedPhone = `+91 ${cleanPhone}`;
     const storedLocation = isDineIn ? `Dine-In Lounge — Table ${selectedTable}` : trimmedAddress;
+    const orderRef = `ORD${Date.now().toString(36).toUpperCase()}`;
 
     const itemsSummary = items
       .map((it, idx) => {
@@ -160,95 +127,91 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
       })
       .join('\n');
 
-    try {
-      const orderId = await saveOrderRecord({
-        customerName: trimmedName,
-        phone: formattedPhone,
-        address: storedLocation,
-        diningMode,
-        itemsSummary,
-        subtotal,
-        is18Confirmed: true,
-      });
+    const now = new Date();
+    const istOrderTime = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(now);
+    const istOrderDate = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(now);
 
-      const now = new Date();
-      const istOrderTime = new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }).format(now);
-      const istOrderDate = new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }).format(now);
+    const cleanPreferredTime = takeawayTime.trim();
+    const takeawayTimeSummary =
+      cleanPreferredTime && cleanPreferredTime.toUpperCase() !== 'ASAP'
+        ? `${istOrderTime}, ${istOrderDate} (Requested: ${cleanPreferredTime})`
+        : `${istOrderTime}, ${istOrderDate} (ASAP)`;
 
-      const cleanPreferredTime = takeawayTime.trim();
-      const takeawayTimeSummary =
-        cleanPreferredTime && cleanPreferredTime.toUpperCase() !== 'ASAP'
-          ? `${istOrderTime}, ${istOrderDate} (Requested: ${cleanPreferredTime})`
-          : `${istOrderTime}, ${istOrderDate} (ASAP)`;
+    const rawMessage = isDineIn
+      ? `*HOT & SPICY - DINE-IN LOUNGE ORDER*\n` +
+        `Order Ref: #${orderRef}\n` +
+        `Mode: Dine-In / Lounge\n` +
+        `Table No: Table ${selectedTable}\n` +
+        `--------------------------------\n` +
+        `Customer: ${trimmedName}\n` +
+        `WhatsApp No: ${formattedPhone}\n` +
+        `18+ Confirmed: YES\n` +
+        `--------------------------------\n` +
+        `ITEMS:\n${itemsSummary}\n` +
+        `--------------------------------\n` +
+        `*TOTAL PAYABLE: ₹${subtotal}*\n` +
+        `Kitchen Last Order ${venueSettings.kitchenLastOrder}`
+      : `*HOT & SPICY - TAKEAWAY / DELIVERY ORDER*\n` +
+        `Order Ref: #${orderRef}\n` +
+        `Mode: Takeaway / Delivery\n` +
+        `Order Time: ${takeawayTimeSummary}\n` +
+        `--------------------------------\n` +
+        `Customer: ${trimmedName}\n` +
+        `WhatsApp No: ${formattedPhone}\n` +
+        `Delivery Address: ${trimmedAddress}\n` +
+        `18+ Confirmed: YES\n` +
+        `--------------------------------\n` +
+        `ITEMS:\n${itemsSummary}\n` +
+        `--------------------------------\n` +
+        `*TOTAL PAYABLE: ₹${subtotal}*\n` +
+        `${venueSettings.address} · Kitchen Last Order ${venueSettings.kitchenLastOrder}`;
 
-      const rawMessage = isDineIn
-        ? `*HOT & SPICY - DINE-IN LOUNGE ORDER*\n` +
-          `Order Ref: #${orderId}\n` +
-          `Mode: Dine-In / Lounge\n` +
-          `Table No: Table ${selectedTable}\n` +
-          `--------------------------------\n` +
-          `Customer: ${trimmedName}\n` +
-          `WhatsApp No: ${formattedPhone}\n` +
-          `18+ Confirmed: YES\n` +
-          `--------------------------------\n` +
-          `ITEMS:\n${itemsSummary}\n` +
-          `--------------------------------\n` +
-          `*TOTAL PAYABLE: ₹${subtotal}*\n` +
-          `${venueSettings.address} · Kitchen Last Order ${venueSettings.kitchenLastOrder}`
-        : `*HOT & SPICY - TAKEAWAY / DELIVERY ORDER*\n` +
-          `Order Ref: #${orderId}\n` +
-          `Mode: Takeaway / Delivery\n` +
-          `Order Time: ${takeawayTimeSummary}\n` +
-          `--------------------------------\n` +
-          `Customer: ${trimmedName}\n` +
-          `WhatsApp No: ${formattedPhone}\n` +
-          `Delivery Address: ${trimmedAddress}\n` +
-          `18+ Confirmed: YES\n` +
-          `--------------------------------\n` +
-          `ITEMS:\n${itemsSummary}\n` +
-          `--------------------------------\n` +
-          `*TOTAL PAYABLE: ₹${subtotal}*\n` +
-          `${venueSettings.address} · Kitchen Last Order ${venueSettings.kitchenLastOrder}`;
+    // Save order in background (keepalive) so WhatsApp opens synchronously inside user gesture
+    void saveOrderRecord({
+      customerName: trimmedName,
+      phone: formattedPhone,
+      address: storedLocation,
+      diningMode,
+      itemsSummary,
+      subtotal,
+      is18Confirmed: true,
+    }).catch(() => {});
 
-      const directWaUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(rawMessage)}`;
+    playOrderConfirmed();
+    playWhatsAppClick();
+    const { webUrl } = launchWhatsAppDirectly(whatsappDigits, encodeURIComponent(rawMessage));
 
-      playOrderConfirmed();
-      playWhatsAppClick();
-      setConfirmedOrder({
-        orderId,
-        name: trimmedName,
-        total: subtotal,
-        waUrl: directWaUrl,
-      });
-      onClearCart();
-      showToast({
-        variant: 'success',
-        title: 'Opening WhatsApp Order',
-        description: `Ref #${orderId} · ₹${subtotal} logged.`,
-        durationMs: 4500,
-      });
-      launchWhatsAppDirect(directWaUrl);
-    } catch (err: any) {
-      setOrderError(err.message || 'Unable to process order. Please try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleCloseDrawer = () => {
-    setConfirmedOrder(null);
-    setOrderError('');
-    onClose();
+    onClearCart();
+    handleCloseDrawer();
+    showToast({
+      variant: 'success',
+      title: 'Opening WhatsApp',
+      description: `${isDineIn ? `Table ${selectedTable}` : 'Takeaway / Delivery'} · ₹${subtotal}`,
+      durationMs: 5000,
+      action: {
+        label: 'Open WhatsApp',
+        onClick: () => {
+          const link = document.createElement('a');
+          link.href = webUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        },
+      },
+    });
   };
 
   useDialogKeyboard(isOpen, handleCloseDrawer, drawerRef);
@@ -299,7 +262,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h3 id="order-drawer-title" className="font-luxury text-base sm:text-lg font-bold text-black truncate">
-                    {confirmedOrder ? 'Order Sent to WhatsApp' : 'Your Order Cart'}
+                    Your Order Cart
                   </h3>
                 </div>
               </div>
@@ -322,61 +285,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
               onFocusCapture={scrollFocusedInputIntoView}
               className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y chat-scroll-contain p-5 space-y-4 bg-white text-black"
             >
-              {confirmedOrder ? (
-                <div className="py-6 px-3 text-center space-y-5">
-                  <div className="w-16 h-16 rounded-full bg-neutral-100 border-2 border-black text-black mx-auto flex items-center justify-center">
-                    <CheckCircle2 className="w-9 h-9" />
-                  </div>
-
-                  <div className="space-y-2">
-                    <span className="text-[11px] uppercase tracking-widest text-neutral-600 font-bold block">
-                      Order #{confirmedOrder.orderId}
-                    </span>
-                    <h4 className="font-luxury text-2xl sm:text-3xl font-bold text-black">
-                      Thank You, {confirmedOrder.name}!
-                    </h4>
-                    <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed max-w-sm mx-auto">
-                      Your order of <strong className="text-black">₹{confirmedOrder.total}</strong> has been logged and launched in WhatsApp. If WhatsApp did not open automatically, tap below.
-                    </p>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-left text-xs space-y-1.5 text-neutral-700">
-                    <div className="flex justify-between">
-                      <span>Order Status:</span>
-                      <strong className="text-black">Logged for Preparation</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Kitchen Last Order:</span>
-                      <strong className="text-black">{venueSettings.kitchenLastOrder} Daily</strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>WhatsApp Order Line:</span>
-                      <strong className="text-black">{whatsappDisplay}</strong>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5 pt-2">
-                    <a
-                      href={confirmedOrder.waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => playWhatsAppClick()}
-                      className="w-full min-h-[46px] rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg"
-                    >
-                      <WhatsAppIcon className="w-4 h-4" />
-                      <span>Open WhatsApp Again ({whatsappDisplay})</span>
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={handleCloseDrawer}
-                      className="w-full min-h-[44px] rounded-xl bg-white border border-neutral-300 hover:border-black text-black font-semibold text-xs uppercase tracking-wider cursor-pointer"
-                    >
-                      Continue Browsing Menu
-                    </button>
-                  </div>
-                </div>
-              ) : items.length === 0 ? (
+              {items.length === 0 ? (
                 <div className="text-center py-16 space-y-4">
                   <ShoppingBag className="w-12 h-12 text-neutral-300 mx-auto" />
                   <p className="text-sm font-semibold text-black">
@@ -618,7 +527,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
             </div>
 
             {/* Footer */}
-            {!confirmedOrder && items.length > 0 && (
+            {items.length > 0 && (
               <div className="shrink-0 p-5 bg-white border-t border-neutral-200 space-y-3">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-neutral-600 font-medium">Subtotal</span>
@@ -630,11 +539,10 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                 <button
                   type="button"
                   onClick={handleWhatsAppOrder}
-                  disabled={isSubmitting}
-                  className="w-full min-h-[48px] rounded-xl bg-black hover:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-500 text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[48px] rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-transform duration-100 active:scale-[0.98]"
                 >
                   <WhatsAppIcon className="w-4 h-4 text-white" />
-                  <span>{isSubmitting ? 'Sending to WhatsApp...' : `Order via WhatsApp (${whatsappDisplay})`}</span>
+                  <span>Order via WhatsApp ({whatsappDisplay})</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
 
