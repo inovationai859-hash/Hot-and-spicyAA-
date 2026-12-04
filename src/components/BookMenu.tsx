@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
+  Clock,
 } from 'lucide-react';
 import {
   isSoundMuted,
@@ -28,6 +29,7 @@ import { OptimizedImage } from './OptimizedImage';
 import type { CatalogImageKey, CatalogItem } from '../lib/venueCatalog';
 import type { DietaryPreference } from '../types';
 import { TiltGlowCard } from './TiltGlowCard';
+import { useOrderingCutoff } from '../hooks/useOrderingCutoff';
 
 interface BookMenuProps {
   onAddItem: (item: {
@@ -97,6 +99,7 @@ export const BookMenu: React.FC<BookMenuProps> = ({
   onChangeDietaryPreference,
 }) => {
   const { chapters, venueSettings } = useCatalog();
+  const { isClosed, cutoffLabel } = useOrderingCutoff(venueSettings);
   const ALL_MENU_PAGES: SingleMenuPage[] = useMemo(
     () =>
       chapters.map((ch) => ({
@@ -319,6 +322,7 @@ export const BookMenu: React.FC<BookMenuProps> = ({
   };
 
   const handleAdd = (item: MenuBookItem, category: string) => {
+    if (isClosed) return;
     onAddItem({
       id: item.id,
       name: item.name,
@@ -425,7 +429,21 @@ export const BookMenu: React.FC<BookMenuProps> = ({
           </div>
 
           <div className="mt-2.5 flex justify-end">
-            {item.inStock ? (
+            {!item.inStock ? (
+              <span className="inline-flex items-center px-3 py-1.5 min-h-[40px] rounded-lg text-[11px] font-bold uppercase tracking-wider bg-[rgba(194,173,147,0.45)] dark:bg-[#2A2016] text-[#5E5042] dark:text-[#B5A490]">
+                Sold Out
+              </span>
+            ) : isClosed ? (
+              <button
+                type="button"
+                disabled
+                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-[11px] font-bold uppercase tracking-wider bg-[rgba(194,173,147,0.45)] dark:bg-[#2A2016] text-[#5E5042] dark:text-[#B5A490] cursor-not-allowed"
+                aria-label={`Ordering closed after ${cutoffLabel}`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Closed</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => handleAdd(item, chapter)}
@@ -448,10 +466,6 @@ export const BookMenu: React.FC<BookMenuProps> = ({
                   </>
                 )}
               </button>
-            ) : (
-              <span className="inline-flex items-center px-3 py-1.5 min-h-[40px] rounded-lg text-[11px] font-bold uppercase tracking-wider bg-[rgba(194,173,147,0.45)] dark:bg-[#2A2016] text-[#5E5042] dark:text-[#B5A490]">
-                Sold Out
-              </span>
             )}
           </div>
         </div>
@@ -558,6 +572,23 @@ export const BookMenu: React.FC<BookMenuProps> = ({
             </motion.button>
           </div>
         </motion.div>
+
+        {isClosed && (
+          <div
+            role="status"
+            className="mb-6 p-3.5 sm:p-4 rounded-2xl bg-[rgba(239,229,214,0.96)] dark:bg-[rgba(31,23,16,0.96)] border border-[#8D6613] dark:border-[#D8B467] text-xs sm:text-sm text-[#14100B] dark:text-[#F0E6D8] flex items-start gap-3 shadow-sm"
+          >
+            <Clock className="w-4 h-4 text-[#8D6613] dark:text-[#D8B467] shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">
+                Kitchen &amp; 8-Ball Pool Orders Closed After {cutoffLabel} IST
+              </span>
+              <span className="block text-xs text-[#5E5042] dark:text-[#B5A490] mt-0.5">
+                Last order is {cutoffLabel}. Ordering and pool bookings reopen daily at {venueSettings.openingTime}.
+              </span>
+            </div>
+          </div>
+        )}
 
         {isInitialLoading ? (
           <div aria-busy="true" aria-label="Loading digital menu">

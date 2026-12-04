@@ -9,6 +9,12 @@ import {
   resolveNonNegativeRate,
   getIstDateString,
 } from '../src/lib/orderNormalizer';
+import {
+  DEFAULT_VENUE_SETTINGS,
+  getIstMinutesOfDay,
+  isOrderingClosedAfterCutoff,
+  parseTimeLabelToMinutes,
+} from '../src/lib/venueCatalog';
 import { app, resetStoreForTesting } from '../server';
 
 const ADMIN_USERNAME = ['Skmdasif', '786'].join('');
@@ -84,14 +90,32 @@ describe('NULL-SEMANTICS Normalizer & Strict Numeric Helpers', () => {
     const utcEvening = new Date('2026-11-17T20:00:00.000Z');
     expect(getIstDateString(utcEvening)).toBe('2026-11-18');
   });
+  it('sets kitchenLastOrder default to 10:00 PM and enforces IST 10 PM cutoff cleanly', () => {
+    expect(DEFAULT_VENUE_SETTINGS.kitchenLastOrder).toBe('10:00 PM');
+    expect(parseTimeLabelToMinutes('10:00 PM', 0)).toBe(22 * 60);
+    expect(parseTimeLabelToMinutes('1:30 PM', 0)).toBe(13 * 60 + 30);
+
+    expect(isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS, new Date('2026-12-04T13:30:00+05:30'))).toBe(false);
+    expect(isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS, new Date('2026-12-04T19:00:00+05:30'))).toBe(false);
+    expect(isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS, new Date('2026-12-04T21:59:00+05:30'))).toBe(false);
+
+    expect(getIstMinutesOfDay(new Date('2026-12-04T22:00:00+05:30'))).toBe(22 * 60);
+    expect(isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS, new Date('2026-12-04T22:00:00+05:30'))).toBe(true);
+    expect(isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS, new Date('2026-12-04T22:05:00+05:30'))).toBe(true);
+    expect(isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS, new Date('2026-12-04T23:50:00+05:30'))).toBe(true);
+    expect(isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS, new Date('2026-12-05T02:00:00+05:30'))).toBe(true);
+  });
 });
 
 describe('API NULL-Semantics, Direct Admin Auth, Google Sign-Up 18+ Gate & Error Sanitization', () => {
   beforeEach(() => {
     resetStoreForTesting();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T19:00:00+05:30'));
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -739,9 +763,10 @@ describe('API NULL-Semantics, Direct Admin Auth, Google Sign-Up 18+ Gate & Error
     expect(backfillCust.address).toBe('Boropara More, Bansberia');
   });
 
-  it('exposes updated Boropara More, Dingalhat, Near Azdan Moto Hub address and Facebook URL in defaults', async () => {
+  it('exposes updated Boropara More, Dingalhat, Near Azdan Moto Hub address, 10:00 PM last order, and Facebook URL in defaults', async () => {
     const catRes = await request(app).get('/api/catalog');
     expect(catRes.status).toBe(200);
+    expect(catRes.body.venueSettings.kitchenLastOrder).toBe('10:00 PM');
     expect(catRes.body.venueSettings.address).toContain('Boropara More, Dingalhat, Near Azdan Moto Hub');
     expect(catRes.body.venueSettings.facebookUrl).toBe(
       'https://www.facebook.com/profile.php?id=61594005043419'
@@ -945,6 +970,43 @@ describe('API NULL-Semantics, Direct Admin Auth, Google Sign-Up 18+ Gate & Error
     expect(guestCust.totalOrders).toBe(1);
     expect(guestCust.totalBookings).toBe(1);
     expect(guestCust.totalSpent).toBe(240);
+  });
+
+  it('rejects both restaurant orders and 8-Ball Pool bookings with 403 after 10:00 PM IST', async () => {
+    vi.setSystemTime(new Date('2026-12-04T22:05:00+05:30'));
+
+    const statusRes = await request(app).get('/api/gaming-status');
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.body.isOpenHours).toBe(false);
+    expect(statusRes.body.isOrderingClosed).toBe(true);
+    expect(statusRes.body.kitchenLastOrder).toBe('10:00 PM');
+
+    const blockedOrderRes = await request(app).post('/api/orders').send({
+      customerName: 'Late Diner',
+      phone: '+91 9876543210',
+      address: 'Dine-In Lounge — Table 2',
+      diningMode: 'dine-in',
+      itemsSummary: '1. Chicken Steamed Momo x1 - ₹49',
+      subtotal: 49,
+      is18Confirmed: true,
+    });
+    expect(blockedOrderRes.status).toBe(403);
+    expect(blockedOrderRes.body.closed).toBe(true);
+    expect(blockedOrderRes.body.kitchenLastOrder).toBe('10:00 PM');
+
+    const blockedPoolRes = await request(app).post('/api/reservations').send({
+      name: 'Late Pool Player',
+      phone: '+91 9876543210',
+      bookingType: 'pool',
+      poolDuration: '30min',
+      date: '2026-12-04',
+      timeSlot: '09:30 PM',
+      guests: 2,
+      is18Confirmed: true,
+    });
+    expect(blockedPoolRes.status).toBe(403);
+    expect(blockedPoolRes.body.closed).toBe(true);
+    expect(blockedPoolRes.body.kitchenLastOrder).toBe('10:00 PM');
   });
 });
 

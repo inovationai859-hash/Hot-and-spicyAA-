@@ -19,7 +19,12 @@ import { useToast } from '../context/ToastContext';
 import { WhatsAppIcon } from './WhatsAppIcon';
 import { playOrderConfirmed, playWhatsAppClick } from '../utils/sound';
 import { useDialogKeyboard, scrollFocusedInputIntoView } from '../hooks/useDialogKeyboard';
-import { normalizeWhatsAppDigits } from '../lib/venueCatalog';
+import { useOrderingCutoff } from '../hooks/useOrderingCutoff';
+import {
+  getOrderingCutoffLabel,
+  isOrderingClosedAfterCutoff,
+  normalizeWhatsAppDigits,
+} from '../lib/venueCatalog';
 import { launchWhatsAppDirectly } from '../lib/whatsapp';
 import { LoungeFloorMap } from './LoungeFloorMap';
 
@@ -49,6 +54,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
 
   const whatsappDigits = normalizeWhatsAppDigits(venueSettings.whatsappNumber);
   const whatsappDisplay = venueSettings.whatsappNumber;
+  const { isClosed, cutoffLabel } = useOrderingCutoff(venueSettings);
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -74,6 +80,13 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
 
   const handleWhatsAppOrder = () => {
     setOrderError('');
+
+    if (isOrderingClosedAfterCutoff(venueSettings)) {
+      setOrderError(
+        `Restaurant orders and 8-Ball Pool bookings are closed after ${getOrderingCutoffLabel(venueSettings)} IST. We reopen daily at ${venueSettings.openingTime}.`
+      );
+      return;
+    }
 
     if (items.length === 0) {
       setOrderError('Your order bag is empty.');
@@ -285,6 +298,23 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
               onFocusCapture={scrollFocusedInputIntoView}
               className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y chat-scroll-contain p-5 space-y-4 bg-white text-black"
             >
+              {isClosed && (
+                <div
+                  role="status"
+                  className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2.5"
+                >
+                  <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="font-bold">
+                      Orders &amp; Pool Bookings Closed After {cutoffLabel} IST
+                    </div>
+                    <p className="text-[11px] text-amber-900">
+                      Kitchen last order is {cutoffLabel}. Restaurant orders and 8-Ball Pool bookings reopen daily at {venueSettings.openingTime}.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {items.length === 0 ? (
                 <div className="text-center py-16 space-y-4">
                   <ShoppingBag className="w-12 h-12 text-neutral-300 mx-auto" />
@@ -292,7 +322,9 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                     Your order bag is empty
                   </p>
                   <p className="text-xs text-neutral-600 max-w-xs mx-auto">
-                    Flip through the Digital Book Menu to add dishes before {venueSettings.kitchenLastOrder} last order.
+                    {isClosed
+                      ? `Kitchen last order is ${cutoffLabel} IST. Ordering reopens daily at ${venueSettings.openingTime}.`
+                      : `Flip through the Digital Book Menu to add dishes before ${cutoffLabel} last order.`}
                   </p>
 
                   <button
@@ -538,16 +570,32 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
 
                 <button
                   type="button"
+                  disabled={isClosed}
                   onClick={handleWhatsAppOrder}
-                  className="w-full min-h-[48px] rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-transform duration-100 active:scale-[0.98]"
+                  className={`w-full min-h-[48px] rounded-xl font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-transform duration-100 ${
+                    isClosed
+                      ? 'bg-neutral-300 text-neutral-600 cursor-not-allowed shadow-none'
+                      : 'bg-black hover:bg-neutral-800 text-white cursor-pointer active:scale-[0.98]'
+                  }`}
                 >
-                  <WhatsAppIcon className="w-4 h-4 text-white" />
-                  <span>Order via WhatsApp ({whatsappDisplay})</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  {isClosed ? (
+                    <>
+                      <Clock className="w-4 h-4" />
+                      <span>Orders Closed After {cutoffLabel}</span>
+                    </>
+                  ) : (
+                    <>
+                      <WhatsAppIcon className="w-4 h-4 text-white" />
+                      <span>Order via WhatsApp ({whatsappDisplay})</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </>
+                  )}
                 </button>
 
                 <p className="text-[10px] text-center text-neutral-600">
-                  Directly opens WhatsApp with your complete order message.
+                  {isClosed
+                    ? `No restaurant or pool orders are accepted after ${cutoffLabel} IST.`
+                    : 'Directly opens WhatsApp with your complete order message.'}
                 </p>
               </div>
             )}

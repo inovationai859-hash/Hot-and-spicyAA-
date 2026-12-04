@@ -26,6 +26,8 @@ import {
   DEFAULT_CATALOG_ITEMS,
   DEFAULT_GAMING_RATES,
   DEFAULT_VENUE_SETTINGS,
+  getOrderingCutoffLabel,
+  isOrderingClosedAfterCutoff,
   type CatalogImageKey,
   type CatalogItem,
   type GamingRates,
@@ -408,12 +410,16 @@ function sanitizeGamingRates(raw?: Partial<GamingRates> | null): GamingRates {
 
 function sanitizeVenueSettings(raw?: Partial<VenueSettings> | null): VenueSettings {
   const merged = { ...DEFAULT_VENUE_SETTINGS, ...(raw || {}) };
+  const rawLastOrder = String(merged.kitchenLastOrder || DEFAULT_VENUE_SETTINGS.kitchenLastOrder)
+    .trim()
+    .slice(0, 40);
+  const kitchenLastOrder =
+    rawLastOrder === '9:30 PM' ? DEFAULT_VENUE_SETTINGS.kitchenLastOrder : rawLastOrder;
+
   return {
     openingTime: String(merged.openingTime || DEFAULT_VENUE_SETTINGS.openingTime).trim().slice(0, 40),
     closingTime: String(merged.closingTime || DEFAULT_VENUE_SETTINGS.closingTime).trim().slice(0, 40),
-    kitchenLastOrder: String(merged.kitchenLastOrder || DEFAULT_VENUE_SETTINGS.kitchenLastOrder)
-      .trim()
-      .slice(0, 40),
+    kitchenLastOrder,
     whatsappNumber: String(merged.whatsappNumber || DEFAULT_VENUE_SETTINGS.whatsappNumber)
       .trim()
       .slice(0, 30),
@@ -1549,6 +1555,12 @@ export async function createCustomerBookingInFirestore(
   activeVouchers: LoyaltyRewardVoucher[] = [],
   explicitReservationId?: string
 ): Promise<{ reservationId: string; createdAt: string; appliedVoucher?: LoyaltyRewardVoucher }> {
+  if (isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS)) {
+    throw new Error(
+      `Restaurant orders and 8-Ball Pool bookings are closed after ${getOrderingCutoffLabel(DEFAULT_VENUE_SETTINGS)} IST.`
+    );
+  }
+
   const reservationId =
     explicitReservationId && VALID_FIRESTORE_ID.test(explicitReservationId)
       ? explicitReservationId
@@ -1613,6 +1625,12 @@ export async function createCustomerOrderInFirestore(
   order: Omit<UserOrderRecord, 'id' | 'createdAt'>,
   explicitOrderId?: string
 ): Promise<{ orderId: string; createdAt: string; status: 'Pending' }> {
+  if (isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS)) {
+    throw new Error(
+      `Restaurant orders and 8-Ball Pool bookings are closed after ${getOrderingCutoffLabel(DEFAULT_VENUE_SETTINGS)} IST.`
+    );
+  }
+
   const orderId =
     explicitOrderId && VALID_FIRESTORE_ID.test(explicitOrderId)
       ? explicitOrderId

@@ -4,6 +4,11 @@ import {
   DEFAULT_CATALOG_ITEMS,
   DEFAULT_GAMING_RATES,
   DEFAULT_VENUE_SETTINGS,
+  formatOperatingHours,
+  getIstMinutesOfDay,
+  getOrderingCutoffLabel,
+  isOrderingClosedAfterCutoff,
+  parseTimeLabelToMinutes,
 } from '../../src/lib/venueCatalog';
 import { DEFAULT_BUILT_IN_REELS } from '../../src/lib/adminAnalytics';
 import { normalizeOrderStatus } from '../../src/lib/orderNormalizer';
@@ -134,11 +139,30 @@ export default async (req: Request): Promise<Response> => {
     }
 
     if (method === 'GET' && apiPath === '/api/gaming-status') {
+      const istMinutes = getIstMinutesOfDay();
+      const openMin = parseTimeLabelToMinutes(DEFAULT_VENUE_SETTINGS.openingTime, 13 * 60 + 30);
+      const closeMin = parseTimeLabelToMinutes(DEFAULT_VENUE_SETTINGS.closingTime, 22 * 60);
+      const isOrderingClosed = isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS);
+      const isOpenHours = !isOrderingClosed && istMinutes >= openMin && istMinutes < closeMin;
+      const cutoffLabel = getOrderingCutoffLabel(DEFAULT_VENUE_SETTINGS);
+
       return jsonResponse({
-        isOpenHours: true,
-        operatingHours: `${DEFAULT_VENUE_SETTINGS.openingTime} – ${DEFAULT_VENUE_SETTINGS.closingTime}`,
-        pool: { total: 2, occupied: 0, available: 2, status: 'Available Now' },
-        ps5: { total: 3, occupied: 0, available: 3, status: 'Available Now' },
+        isOpenHours,
+        isOrderingClosed,
+        kitchenLastOrder: cutoffLabel,
+        operatingHours: formatOperatingHours(DEFAULT_VENUE_SETTINGS),
+        pool: {
+          total: 2,
+          occupied: 0,
+          available: 2,
+          status: isOrderingClosed ? `Closed After ${cutoffLabel}` : 'Available Now',
+        },
+        ps5: {
+          total: 3,
+          occupied: 0,
+          available: 3,
+          status: isOrderingClosed ? `Closed After ${cutoffLabel}` : 'Available Now',
+        },
         rates: DEFAULT_GAMING_RATES,
         updatedAt: new Date().toISOString(),
       });
@@ -161,6 +185,18 @@ export default async (req: Request): Promise<Response> => {
     }
 
     if (method === 'POST' && apiPath === '/api/orders') {
+      if (isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS)) {
+        const cutoffLabel = getOrderingCutoffLabel(DEFAULT_VENUE_SETTINGS);
+        return jsonResponse(
+          {
+            error: `Restaurant orders and 8-Ball Pool bookings are closed after ${cutoffLabel} IST.`,
+            closed: true,
+            kitchenLastOrder: cutoffLabel,
+          },
+          403
+        );
+      }
+
       const body = await parseRequestJson<{
         customerName?: string;
         phone?: string;
@@ -214,6 +250,18 @@ export default async (req: Request): Promise<Response> => {
     }
 
     if (method === 'POST' && apiPath === '/api/reservations') {
+      if (isOrderingClosedAfterCutoff(DEFAULT_VENUE_SETTINGS)) {
+        const cutoffLabel = getOrderingCutoffLabel(DEFAULT_VENUE_SETTINGS);
+        return jsonResponse(
+          {
+            error: `Restaurant orders and 8-Ball Pool bookings are closed after ${cutoffLabel} IST.`,
+            closed: true,
+            kitchenLastOrder: cutoffLabel,
+          },
+          403
+        );
+      }
+
       const body = await parseRequestJson<{
         name?: string;
         phone?: string;

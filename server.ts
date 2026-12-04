@@ -21,6 +21,10 @@ import {
   DEFAULT_VENUE_SETTINGS,
   CATALOG_CHAPTERS,
   formatOperatingHours,
+  parseTimeLabelToMinutes,
+  getIstMinutesOfDay,
+  getOrderingCutoffLabel,
+  isOrderingClosedAfterCutoff,
   type CatalogItem,
   type GamingRates,
   type VenueSettings,
@@ -1324,6 +1328,10 @@ function loadStore() {
     }
     if (raw.venueSettings && typeof raw.venueSettings === 'object') {
       venueSettings = sanitizeVenueSettings(raw.venueSettings);
+      if (venueSettings.kitchenLastOrder === '9:30 PM') {
+        venueSettings.kitchenLastOrder = DEFAULT_VENUE_SETTINGS.kitchenLastOrder;
+        needsResave = true;
+      }
     }
     if (typeof raw.loungePerfMonitorEnabled === 'boolean') {
       loungePerfMonitorEnabled = raw.loungePerfMonitorEnabled;
@@ -2941,6 +2949,15 @@ app.patch('/api/admin/settings/perf-monitor', requireAdmin, (req: Request, res: 
 
 // Customer Reservations API
 app.post('/api/reservations', (req: Request, res: Response) => {
+  if (isOrderingClosedAfterCutoff(venueSettings)) {
+    const cutoffLabel = getOrderingCutoffLabel(venueSettings);
+    return res.status(403).json({
+      error: `Restaurant orders and 8-Ball Pool bookings are closed after ${cutoffLabel} IST.`,
+      closed: true,
+      kitchenLastOrder: cutoffLabel,
+    });
+  }
+
   const {
     name,
     phone,
@@ -3113,20 +3130,6 @@ app.patch('/api/reservations/:id/cancel', (req: Request, res: Response) => {
   });
 });
 
-function parseTimeLabelToMinutes(label: string, fallbackMinutes: number): number {
-  const m = String(label || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!m) return fallbackMinutes;
-  let hh = Number(m[1]);
-  const mm = Number(m[2]);
-  const period = m[3].toUpperCase();
-  if (!Number.isFinite(hh) || !Number.isFinite(mm) || hh < 1 || hh > 12 || mm < 0 || mm > 59) {
-    return fallbackMinutes;
-  }
-  if (period === 'AM' && hh === 12) hh = 0;
-  if (period === 'PM' && hh !== 12) hh += 12;
-  return hh * 60 + mm;
-}
-
 // Real-Time Gaming Lounge Station Availability API
 app.get('/api/gaming-status', (_req: Request, res: Response) => {
   const POOL_TOTAL = 2;
@@ -3146,45 +3149,49 @@ app.get('/api/gaming-status', (_req: Request, res: Response) => {
     activeBookings.filter((r) => r.bookingType === 'ps5').length
   );
 
-  // Compute IST hour (UTC+5:30) using live Venue Settings operating hours
-  const nowUtcMs = Date.now();
-  const istDate = new Date(nowUtcMs + 5.5 * 60 * 60 * 1000);
-  const istMinutes = istDate.getUTCHours() * 60 + istDate.getUTCMinutes();
+  // Compute IST hour (UTC+5:30) using live Venue Settings operating hours & cutoff
+  const istMinutes = getIstMinutesOfDay();
   const openMin = parseTimeLabelToMinutes(venueSettings.openingTime, 13 * 60 + 30);
   const closeMin = parseTimeLabelToMinutes(venueSettings.closingTime, 22 * 60);
+  const isOrderingClosed = isOrderingClosedAfterCutoff(venueSettings);
   const isOpenHours =
-    openMin <= closeMin
-      ? istMinutes >= openMin && istMinutes <= closeMin
-      : istMinutes >= openMin || istMinutes <= closeMin;
+    !isOrderingClosed &&
+    (openMin <= closeMin
+      ? istMinutes >= openMin && istMinutes < closeMin
+      : istMinutes >= openMin || istMinutes < closeMin);
 
   const poolAvailable = Math.max(0, POOL_TOTAL - poolBooked);
   const ps5Available = Math.max(0, PS5_TOTAL - ps5Booked);
 
   res.json({
     isOpenHours,
+    isOrderingClosed,
+    kitchenLastOrder: getOrderingCutoffLabel(venueSettings),
     operatingHours: formatOperatingHours(venueSettings),
     venueSettings,
     pool: {
       total: POOL_TOTAL,
       occupied: poolBooked,
       available: poolAvailable,
-      status:
-        poolAvailable === 0
-          ? 'All Tables Booked'
-          : poolAvailable === 1
-          ? '1 Table Left'
-          : 'Available Now',
+      status: isOrderingClosed
+        ? `Closed After ${getOrderingCutoffLabel(venueSettings)}`
+        : poolAvailable === 0
+        ? 'All Tables Booked'
+        : poolAvailable === 1
+        ? '1 Table Left'
+        : 'Available Now',
     },
     ps5: {
       total: PS5_TOTAL,
       occupied: ps5Booked,
       available: ps5Available,
-      status:
-        ps5Available === 0
-          ? 'All Consoles Busy'
-          : ps5Available === 1
-          ? '1 Console Left'
-          : 'Available Now',
+      status: isOrderingClosed
+        ? `Closed After ${getOrderingCutoffLabel(venueSettings)}`
+        : ps5Available === 0
+        ? 'All Consoles Busy'
+        : ps5Available === 1
+        ? '1 Console Left'
+        : 'Available Now',
     },
     updatedAt: new Date().toISOString(),
   });
@@ -3192,6 +3199,15 @@ app.get('/api/gaming-status', (_req: Request, res: Response) => {
 
 // Customer Orders API
 app.post('/api/orders', (req: Request, res: Response) => {
+  if (isOrderingClosedAfterCutoff(venueSettings)) {
+    const cutoffLabel = getOrderingCutoffLabel(venueSettings);
+    return res.status(403).json({
+      error: `Restaurant orders and 8-Ball Pool bookings are closed after ${cutoffLabel} IST.`,
+      closed: true,
+      kitchenLastOrder: cutoffLabel,
+    });
+  }
+
   const { customerName, phone, address, diningMode, itemsSummary, subtotal, is18Confirmed } = req.body || {};
   const cleanName = typeof customerName === 'string' ? customerName.trim().slice(0, 100) : '';
   const cleanPhone = typeof phone === 'string' ? phone.trim().slice(0, 20) : '';

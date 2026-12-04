@@ -115,10 +115,11 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
 
           <section className="space-y-1.5">
             <h3 className="font-bold text-sm sm:text-base text-black">
-              5. Age Policy &amp; Contact Us
+              5. Ordering Hours, Age Policy &amp; Contact Us
             </h3>
             <p>
-              Reservations and orders require confirmation that you are 18 years or older. If you wish to update or remove a logged order or pool reservation record, contact our desk directly via phone or WhatsApp at{' '}
+              Kitchen last order and 8-Ball Pool bookings close daily at{' '}
+              <strong className="text-black">{venueSettings.kitchenLastOrder} IST</strong> (no restaurant or pool orders are accepted after {venueSettings.kitchenLastOrder}), and all orders require confirmation that you are 18 years or older. If you wish to update or remove a logged order or pool reservation record, contact our desk directly via phone or WhatsApp at{' '}
               <strong className="text-black">{venueSettings.whatsappNumber}</strong> or visit us at{' '}
               <strong className="text-black">{venueSettings.address}</strong>.
             </p>

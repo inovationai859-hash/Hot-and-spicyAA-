@@ -50,7 +50,7 @@ export interface VenueSettings {
 export const DEFAULT_VENUE_SETTINGS: VenueSettings = {
   openingTime: '1:30 PM',
   closingTime: '10:00 PM',
-  kitchenLastOrder: '9:30 PM',
+  kitchenLastOrder: '10:00 PM',
   whatsappNumber: '+91 7605857713',
   address:
     'Boropara More, Dingalhat, Near Azdan Moto Hub, Bansberia, Hooghly, West Bengal – 712502',
@@ -71,6 +71,79 @@ export function formatOperatingHours(settings?: Partial<VenueSettings>): string 
   const open = settings?.openingTime?.trim() || DEFAULT_VENUE_SETTINGS.openingTime;
   const close = settings?.closingTime?.trim() || DEFAULT_VENUE_SETTINGS.closingTime;
   return `${open} – ${close}`;
+}
+
+export function parseTimeLabelToMinutes(
+  label: string | undefined,
+  fallbackMinutes: number
+): number {
+  const cleaned = String(label || '').trim();
+  if (!cleaned) return fallbackMinutes;
+
+  const amPmMatch = cleaned.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (amPmMatch) {
+    let hh = Number(amPmMatch[1]);
+    const mm = Number(amPmMatch[2]);
+    const period = amPmMatch[3].toUpperCase();
+    if (!Number.isFinite(hh) || !Number.isFinite(mm) || hh < 1 || hh > 12 || mm < 0 || mm > 59) {
+      return fallbackMinutes;
+    }
+    if (period === 'AM' && hh === 12) hh = 0;
+    if (period === 'PM' && hh !== 12) hh += 12;
+    return hh * 60 + mm;
+  }
+
+  const h24Match = cleaned.match(/^(\d{1,2}):(\d{2})$/);
+  if (h24Match) {
+    const hh = Number(h24Match[1]);
+    const mm = Number(h24Match[2]);
+    if (Number.isFinite(hh) && Number.isFinite(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      return hh * 60 + mm;
+    }
+  }
+
+  return fallbackMinutes;
+}
+
+export function getIstMinutesOfDay(dateInput?: Date | number): number {
+  const utcMs =
+    typeof dateInput === 'number'
+      ? dateInput
+      : dateInput instanceof Date
+      ? dateInput.getTime()
+      : Date.now();
+  const istDate = new Date(utcMs + 330 * 60 * 1000);
+  return istDate.getUTCHours() * 60 + istDate.getUTCMinutes();
+}
+
+export function getOrderingCutoffLabel(settings?: Partial<VenueSettings>): string {
+  return (
+    settings?.kitchenLastOrder?.trim() ||
+    settings?.closingTime?.trim() ||
+    DEFAULT_VENUE_SETTINGS.kitchenLastOrder
+  );
+}
+
+/**
+ * Returns true when current IST time is at or past the 10:00 PM ordering cutoff
+ * (through early morning 5:59 AM IST), blocking both restaurant orders and 8-Ball Pool bookings.
+ */
+export function isOrderingClosedAfterCutoff(
+  settings?: Partial<VenueSettings>,
+  dateInput?: Date | number
+): boolean {
+  const istMinutes = getIstMinutesOfDay(dateInput);
+  const openMin = parseTimeLabelToMinutes(settings?.openingTime, 13 * 60 + 30);
+  const cutoffMin = parseTimeLabelToMinutes(
+    settings?.kitchenLastOrder || settings?.closingTime,
+    22 * 60
+  );
+
+  if (openMin <= cutoffMin) {
+    return istMinutes >= cutoffMin || istMinutes < 6 * 60;
+  }
+
+  return istMinutes >= cutoffMin && istMinutes < openMin;
 }
 
 export const CATALOG_CHAPTERS: CatalogChapterMeta[] = [

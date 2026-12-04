@@ -16,8 +16,13 @@ import { useToast } from '../context/ToastContext';
 import { WhatsAppIcon } from './WhatsAppIcon';
 import { playOrderConfirmed, playWhatsAppClick } from '../utils/sound';
 import { useDialogKeyboard, scrollFocusedInputIntoView } from '../hooks/useDialogKeyboard';
+import { useOrderingCutoff } from '../hooks/useOrderingCutoff';
 import { getIstDateString } from '../lib/orderNormalizer';
-import { normalizeWhatsAppDigits } from '../lib/venueCatalog';
+import {
+  getOrderingCutoffLabel,
+  isOrderingClosedAfterCutoff,
+  normalizeWhatsAppDigits,
+} from '../lib/venueCatalog';
 import { launchWhatsAppDirectly } from '../lib/whatsapp';
 
 interface BookingModalProps {
@@ -48,6 +53,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const whatsappDigits = normalizeWhatsAppDigits(venueSettings.whatsappNumber);
   const whatsappDisplay = venueSettings.whatsappNumber;
+  const { isClosed, cutoffLabel } = useOrderingCutoff(venueSettings);
 
   const [poolDuration, setPoolDuration] = useState<'15min' | '30min' | ''>('');
   const [name, setName] = useState('');
@@ -79,6 +85,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const handleBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setValidationError('');
+
+    if (isOrderingClosedAfterCutoff(venueSettings)) {
+      setValidationError(
+        `8-Ball Pool bookings and restaurant orders are closed after ${getOrderingCutoffLabel(venueSettings)} IST. Daily hours: ${venueSettings.openingTime} – ${venueSettings.closingTime}.`
+      );
+      return;
+    }
 
     if (!poolDuration) {
       setValidationError('Please select your 8-Ball Pool duration (15 min or 30 min).');
@@ -218,6 +231,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           className="flex-1 min-h-0 p-5 sm:p-6 overflow-y-auto overscroll-contain touch-pan-y chat-scroll-contain space-y-5 bg-white text-black"
         >
           <form onSubmit={handleBookingSubmit} className="space-y-4 text-xs">
+            {isClosed && (
+              <div
+                role="status"
+                className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2.5"
+              >
+                <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="font-bold">
+                    Bookings &amp; Orders Closed After {cutoffLabel} IST
+                  </div>
+                  <p className="text-[11px] text-amber-900">
+                    No 8-Ball Pool bookings or restaurant orders are accepted after {cutoffLabel}. We reopen daily at {venueSettings.openingTime}.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {validationError && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -448,10 +478,24 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             <button
               type="submit"
-              className="w-full min-h-[48px] rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-transform duration-100 active:scale-[0.98]"
+              disabled={isClosed}
+              className={`w-full min-h-[48px] rounded-xl font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-transform duration-100 ${
+                isClosed
+                  ? 'bg-neutral-300 text-neutral-600 cursor-not-allowed shadow-none'
+                  : 'bg-black hover:bg-neutral-800 text-white cursor-pointer active:scale-[0.98]'
+              }`}
             >
-              <WhatsAppIcon className="w-4 h-4 text-white" />
-              <span>Book via WhatsApp ({whatsappDisplay})</span>
+              {isClosed ? (
+                <>
+                  <Clock className="w-4 h-4" />
+                  <span>Bookings Closed After {cutoffLabel}</span>
+                </>
+              ) : (
+                <>
+                  <WhatsAppIcon className="w-4 h-4 text-white" />
+                  <span>Book via WhatsApp ({whatsappDisplay})</span>
+                </>
+              )}
             </button>
           </form>
         </div>

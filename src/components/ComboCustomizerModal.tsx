@@ -1,8 +1,10 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ComboPack, CartItem } from '../types';
-import { X, Check, ShoppingBag } from 'lucide-react';
+import { X, Check, ShoppingBag, Clock } from 'lucide-react';
 import { useDialogKeyboard, scrollFocusedInputIntoView } from '../hooks/useDialogKeyboard';
+import { useCatalog } from '../context/CatalogContext';
+import { useOrderingCutoff } from '../hooks/useOrderingCutoff';
 
 interface ComboCustomizerModalProps {
   combo: ComboPack | null;
@@ -16,6 +18,8 @@ export const ComboCustomizerModal: React.FC<ComboCustomizerModalProps> = ({
   onAddToCart,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const { venueSettings } = useCatalog();
+  const { isClosed, cutoffLabel } = useOrderingCutoff(venueSettings);
   useDialogKeyboard(Boolean(combo), onClose, dialogRef);
 
   const [variant, setVariant] = useState<'standard' | 'veg' | 'extra-spicy'>('standard');
@@ -32,7 +36,7 @@ export const ComboCustomizerModal: React.FC<ComboCustomizerModalProps> = ({
   ];
 
   const handleAdd = () => {
-    if (!combo) return;
+    if (!combo || isClosed) return;
     onAddToCart({
       combo,
       quantity,
@@ -210,11 +214,26 @@ export const ComboCustomizerModal: React.FC<ComboCustomizerModalProps> = ({
           </div>
 
           <button
+            type="button"
+            disabled={isClosed}
             onClick={handleAdd}
-            className="px-6 min-h-[46px] rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
+            className={`px-6 min-h-[46px] rounded-xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 ${
+              isClosed
+                ? 'bg-slate-600 text-slate-300 cursor-not-allowed shadow-none'
+                : 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cursor-pointer'
+            }`}
           >
-            <ShoppingBag className="w-4 h-4" />
-            <span>Add to Order</span>
+            {isClosed ? (
+              <>
+                <Clock className="w-4 h-4" />
+                <span>Closed After {cutoffLabel}</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="w-4 h-4" />
+                <span>Add to Order</span>
+              </>
+            )}
           </button>
         </div>
           </motion.div>

@@ -10,6 +10,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { formatOperatingHours } from '../lib/venueCatalog';
 import { safeFetchJson } from '../lib/safeFetch';
 import { TiltGlowCard } from './TiltGlowCard';
+import { useOrderingCutoff } from '../hooks/useOrderingCutoff';
 
 const ThreeLoungeScene = lazy(() =>
   import('./ThreeLoungeScene').then((m) => ({ default: m.ThreeLoungeScene }))
@@ -29,6 +30,8 @@ interface StationStatus {
 
 interface GamingStatusResponse {
   isOpenHours: boolean;
+  isOrderingClosed?: boolean;
+  kitchenLastOrder?: string;
   operatingHours: string;
   pool: StationStatus;
   updatedAt: string;
@@ -39,16 +42,19 @@ export const GamingLounge: React.FC<GamingLoungeProps> = ({
   highlightedStation,
 }) => {
   const { gamingRates, venueSettings } = useCatalog();
+  const { isClosed: isCutoffClosed, cutoffLabel } = useOrderingCutoff(venueSettings);
   const prefersReduced = useReducedMotion() ?? false;
   const sectionRef = useRef<HTMLElement | null>(null);
   const [show3DLounge, setShow3DLounge] = useState(false);
   const [activeStationHighlight, setActiveStationHighlight] = useState<'pool' | null>(null);
   const [gamingStatus, setGamingStatus] = useState<GamingStatusResponse>(() => ({
     isOpenHours: true,
+    isOrderingClosed: false,
     operatingHours: formatOperatingHours(venueSettings),
     pool: { total: 2, occupied: 0, available: 2, status: 'Available Now' },
     updatedAt: '',
   }));
+  const isClosedNow = isCutoffClosed || Boolean(gamingStatus.isOrderingClosed);
 
   const headerContainer = createStaggerContainer(0.04, 0, prefersReduced);
   const headerItem = createRevealItem({ y: 10, duration: 0.26, reduced: prefersReduced });
@@ -177,7 +183,11 @@ export const GamingLounge: React.FC<GamingLoungeProps> = ({
             <span className="inline-flex items-center gap-2 font-semibold text-[#5C4008] dark:text-[#D8B467]">
               <span
                 className={`inline-flex rounded-full h-2 w-2 ${
-                  gamingStatus.pool.available > 0 ? 'bg-emerald-500' : 'bg-amber-500'
+                  isClosedNow
+                    ? 'bg-rose-500'
+                    : gamingStatus.pool.available > 0
+                    ? 'bg-emerald-500'
+                    : 'bg-amber-500'
                 }`}
                 aria-hidden="true"
               />
@@ -186,9 +196,15 @@ export const GamingLounge: React.FC<GamingLoungeProps> = ({
             <span aria-hidden="true" className="text-[#C2AD93] dark:text-[#3D2F20]">·</span>
             <span className="tabular-nums">
               8-Ball Pool:{' '}
-              <strong className={gamingStatus.pool.available > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
-                {gamingStatus.pool.available}/{gamingStatus.pool.total} Open
-              </strong>
+              {isClosedNow ? (
+                <strong className="text-rose-700 dark:text-rose-400">
+                  Closed After {cutoffLabel}
+                </strong>
+              ) : (
+                <strong className={gamingStatus.pool.available > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                  {gamingStatus.pool.available}/{gamingStatus.pool.total} Open
+                </strong>
+              )}
             </span>
           </motion.div>
         </motion.div>
@@ -232,11 +248,17 @@ export const GamingLounge: React.FC<GamingLoungeProps> = ({
                 <span
                   aria-hidden="true"
                   className={`w-2 h-2 rounded-full ${
-                    gamingStatus.pool.available > 0 ? 'bg-emerald-400' : 'bg-amber-400'
+                    isClosedNow
+                      ? 'bg-rose-400'
+                      : gamingStatus.pool.available > 0
+                      ? 'bg-emerald-400'
+                      : 'bg-amber-400'
                   }`}
                 />
                 <span>
-                  {gamingStatus.pool.available}/{gamingStatus.pool.total} Open · {gamingStatus.pool.status}
+                  {isClosedNow
+                    ? `Closed After ${cutoffLabel}`
+                    : `${gamingStatus.pool.available}/${gamingStatus.pool.total} Open · ${gamingStatus.pool.status}`}
                 </span>
               </div>
             </div>
@@ -264,14 +286,30 @@ export const GamingLounge: React.FC<GamingLoungeProps> = ({
                 </motion.div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onOpenBooking('pool')}
-                className="w-full min-h-[48px] px-5 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-md transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.98]"
-              >
-                <Clock className="w-4 h-4" />
-                <span>Book 8-Ball Pool Slot</span>
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={isClosedNow}
+                  onClick={() => onOpenBooking('pool')}
+                  className={`w-full min-h-[48px] px-5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-transform duration-100 ${
+                    isClosedNow
+                      ? 'bg-neutral-300 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 cursor-not-allowed shadow-none'
+                      : 'bg-black hover:bg-neutral-800 text-white cursor-pointer shadow-md hover:-translate-y-0.5 active:scale-[0.98]'
+                  }`}
+                >
+                  <Clock className="w-4 h-4" />
+                  <span>
+                    {isClosedNow
+                      ? `Bookings Closed After ${cutoffLabel}`
+                      : 'Book 8-Ball Pool Slot'}
+                  </span>
+                </button>
+                {isClosedNow && (
+                  <p className="text-[11px] text-center text-[#5E5042] dark:text-[#B5A490]">
+                    Bookings &amp; food orders reopen daily at {venueSettings.openingTime}.
+                  </p>
+                )}
+              </div>
             </div>
           </article>
         </motion.div>

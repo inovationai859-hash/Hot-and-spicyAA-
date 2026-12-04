@@ -1,7 +1,8 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { CatalogProvider } from './context/CatalogContext';
+import { CatalogProvider, useCatalog } from './context/CatalogContext';
 import { ToastProvider, useToast } from './context/ToastContext';
+import { getOrderingCutoffLabel, isOrderingClosedAfterCutoff } from './lib/venueCatalog';
 import { Navbar } from './components/Navbar';
 import { VideoHero } from './components/VideoHero';
 import { Hero, ShowcaseTarget } from './components/Hero';
@@ -50,6 +51,7 @@ function smoothScrollToTarget(el: HTMLElement) {
 
 function MainApp() {
   const { dietaryPreference, updateDietaryPreference } = useAuth();
+  const { venueSettings } = useCatalog();
   const { showToast } = useToast();
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getTheme());
 
@@ -185,6 +187,16 @@ function MainApp() {
     isVeg: boolean;
     description: string;
   }) => {
+    if (isOrderingClosedAfterCutoff(venueSettings)) {
+      const cutoffLabel = getOrderingCutoffLabel(venueSettings);
+      showToast({
+        variant: 'info',
+        title: `Closed After ${cutoffLabel}`,
+        description: `Kitchen orders and 8-Ball Pool bookings are closed after ${cutoffLabel} IST.`,
+      });
+      return;
+    }
+
     const pseudoCombo: ComboPack = {
       id: item.id,
       name: item.name,
@@ -230,6 +242,16 @@ function MainApp() {
   };
 
   const handleAddToCartFromCustomizer = (item: CartItem) => {
+    if (isOrderingClosedAfterCutoff(venueSettings)) {
+      const cutoffLabel = getOrderingCutoffLabel(venueSettings);
+      showToast({
+        variant: 'info',
+        title: `Closed After ${cutoffLabel}`,
+        description: `Kitchen orders and 8-Ball Pool bookings are closed after ${cutoffLabel} IST.`,
+      });
+      return;
+    }
+
     setCartItems((prev) => [...prev, item]);
     showToast({
       variant: 'cart',
