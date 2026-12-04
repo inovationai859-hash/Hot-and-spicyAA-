@@ -12,9 +12,10 @@ import { normalizeWhatsAppDigits } from '../lib/venueCatalog';
 
 interface FooterProps {
   onOpenBooking: () => void;
+  onOpenPrivacyPolicy: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onOpenBooking }) => {
+export const Footer: React.FC<FooterProps> = ({ onOpenBooking, onOpenPrivacyPolicy }) => {
   const { venueSettings } = useCatalog();
   const phoneDigits = normalizeWhatsAppDigits(venueSettings.whatsappNumber);
   const igLabel = venueSettings.instagramHandle.replace(/^@/, '') || 'hotandspicy_aa';
@@ -107,6 +108,15 @@ export const Footer: React.FC<FooterProps> = ({ onOpenBooking }) => {
                   Location
                 </a>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={onOpenPrivacyPolicy}
+                  className="inline-flex items-center min-h-[36px] hover:text-[#D8B467] cursor-pointer text-left"
+                >
+                  Privacy Policy
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -137,9 +147,16 @@ export const Footer: React.FC<FooterProps> = ({ onOpenBooking }) => {
           </div>
         </div>
 
-        {/* Bottom Copyright Row */}
-        <div className="pt-6 flex items-center justify-center sm:justify-between gap-3 text-xs text-[#D8C7B4]">
+        {/* Bottom Copyright & Legal Row */}
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 text-xs text-[#D8C7B4]">
           <p>© {new Date().getFullYear()} Hot &amp; Spicy. All rights reserved.</p>
+          <button
+            type="button"
+            onClick={onOpenPrivacyPolicy}
+            className="text-xs text-[#D8C7B4] hover:text-[#D8B467] underline underline-offset-4 cursor-pointer min-h-[32px]"
+          >
+            Privacy Policy
+          </button>
         </div>
       </motion.div>
     </footer>

@@ -86,7 +86,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
   const [customerAddress, setCustomerAddress] = useState('');
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
   const [takeawayTime, setTakeawayTime] = useState('ASAP');
-  const [diningMode, setDiningMode] = useState<'dine-in' | 'takeaway'>('takeaway');
+  const [diningMode, setDiningMode] = useState<'dine-in' | 'takeaway'>('dine-in');
   const [is18Confirmed, setIs18Confirmed] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -148,12 +148,16 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
     const storedLocation = isDineIn ? `Dine-In Lounge — Table ${selectedTable}` : trimmedAddress;
 
     const itemsSummary = items
-      .map(
-        (it, idx) =>
-          `${idx + 1}. ${it.combo.name} x${it.quantity} (${it.variant === 'veg' ? 'Pure Veg' : 'Classic'} | ${it.drinkChoice}) - ₹${it.combo.price * it.quantity}${
-            it.specialInstructions ? ` [Note: ${it.specialInstructions}]` : ''
-          }`
-      )
+      .map((it, idx) => {
+        const detailsParts: string[] = [it.variant === 'veg' ? 'Pure Veg' : 'Classic'];
+        const cleanDrink = (it.drinkChoice || '').trim();
+        if (cleanDrink) {
+          detailsParts.push(cleanDrink);
+        }
+        return `${idx + 1}. ${it.combo.name} x${it.quantity} (${detailsParts.join(' | ')}) - ₹${it.combo.price * it.quantity}${
+          it.specialInstructions ? ` [Note: ${it.specialInstructions}]` : ''
+        }`;
+      })
       .join('\n');
 
     try {
@@ -405,7 +409,8 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                               {item.combo.name}
                             </h4>
                             <div className="text-[11px] text-neutral-600 mt-0.5">
-                              {item.variant === 'veg' ? 'Pure Veg' : 'Classic'} · {item.drinkChoice}
+                              {item.variant === 'veg' ? 'Pure Veg' : 'Classic'}
+                              {item.drinkChoice?.trim() ? ` · ${item.drinkChoice.trim()}` : ''}
                             </div>
                             {item.specialInstructions && (
                               <div className="text-[10px] text-neutral-700 italic mt-0.5">

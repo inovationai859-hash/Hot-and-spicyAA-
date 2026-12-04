@@ -468,16 +468,14 @@ export const Hero: React.FC<HeroProps> = ({
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
               </motion.button>
 
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
                 onClick={() => onOpenBooking('pool')}
-                className="group inline-flex items-center justify-center gap-2 px-5 sm:px-6 min-h-[46px] rounded-full border border-[rgba(20,16,11,0.25)] dark:border-[rgba(216,180,103,0.35)] bg-[#EFE5D6] dark:bg-[#1F1710] hover:border-[#8D6613] dark:hover:border-[#D8B467] text-[#14100B] dark:text-[#F0E6D8] font-bold text-xs uppercase tracking-wider shadow-sm whitespace-nowrap cursor-pointer"
+                className="group inline-flex items-center justify-center gap-2 px-5 sm:px-6 min-h-[46px] rounded-full border border-[rgba(20,16,11,0.25)] dark:border-[rgba(216,180,103,0.35)] bg-[#EFE5D6] dark:bg-[#1F1710] hover:border-[#8D6613] dark:hover:border-[#D8B467] text-[#14100B] dark:text-[#F0E6D8] font-bold text-xs uppercase tracking-wider shadow-sm whitespace-nowrap cursor-pointer transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.97]"
               >
                 <Gamepad2 className="w-4 h-4 text-[#8D6613] dark:text-[#D8B467] transition-transform duration-200 group-hover:rotate-12 group-hover:scale-110" />
                 <span>Book Slot</span>
-              </motion.button>
+              </button>
             </div>
           </motion.div>
 

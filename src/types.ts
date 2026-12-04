@@ -31,7 +31,7 @@ export interface CartItem {
   combo: ComboPack;
   quantity: number;
   variant: 'standard' | 'veg' | 'extra-spicy';
-  drinkChoice: string;
+  drinkChoice?: string;
   specialInstructions?: string;
 }
 

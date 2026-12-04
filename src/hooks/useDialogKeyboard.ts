@@ -44,24 +44,27 @@ export function useDialogKeyboard(
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
+    let openRafId = 0;
     if (activeDialogCount === 0) {
       savedBodyOverflow = document.body.style.overflow;
       savedHtmlOverscroll = document.documentElement.style.overscrollBehavior;
-      document.body.style.overflow = 'hidden';
-      document.documentElement.style.overscrollBehavior = 'none';
       document.documentElement.dataset.dialogOpen = 'true';
       notifyDialogScrollLock(true);
+      openRafId = window.requestAnimationFrame(() => {
+        document.body.style.overflow = 'hidden';
+        document.documentElement.style.overscrollBehavior = 'none';
+      });
     }
     activeDialogCount += 1;
 
-    // Focus the dialog container without scrolling or hijacking typed inputs
+    // Focus the dialog container after the opening frame without scrolling or hijacking typed inputs
     const focusTimer = window.setTimeout(() => {
       const container = containerRef.current;
       if (!container) return;
       const active = document.activeElement;
       if (active && container.contains(active)) return;
       container.focus({ preventScroll: true });
-    }, 30);
+    }, 60);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
@@ -105,6 +108,7 @@ export function useDialogKeyboard(
     window.addEventListener('keydown', handleKeyDown, true);
 
     return () => {
+      if (openRafId) window.cancelAnimationFrame(openRafId);
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown, true);
 

@@ -19,7 +19,7 @@ export const ComboCustomizerModal: React.FC<ComboCustomizerModalProps> = ({
   useDialogKeyboard(Boolean(combo), onClose, dialogRef);
 
   const [variant, setVariant] = useState<'standard' | 'veg' | 'extra-spicy'>('standard');
-  const [drinkChoice, setDrinkChoice] = useState('Chilled Coke (250ml)');
+  const [drinkChoice, setDrinkChoice] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [specialInstructions, setSpecialInstructions] = useState('');
 
@@ -37,7 +37,7 @@ export const ComboCustomizerModal: React.FC<ComboCustomizerModalProps> = ({
       combo,
       quantity,
       variant,
-      drinkChoice,
+      ...(drinkChoice ? { drinkChoice } : {}),
       specialInstructions,
     });
     onClose();
@@ -143,14 +143,14 @@ export const ComboCustomizerModal: React.FC<ComboCustomizerModalProps> = ({
 
           <div>
             <label className="block text-[#BAE6FD] font-semibold mb-2 uppercase tracking-wider text-[11px]">
-              Beverage Pairing
+              Beverage Pairing (Optional)
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {drinkOptions.map((drink) => (
                 <button
                   key={drink}
                   type="button"
-                  onClick={() => setDrinkChoice(drink)}
+                  onClick={() => setDrinkChoice((prev) => (prev === drink ? '' : drink))}
                   className={`min-h-[40px] px-3 rounded-xl border text-left text-xs cursor-pointer ${
                     drinkChoice === drink
                       ? 'border-[#E0F2FE] bg-[#E0F2FE] text-[#081A2E] font-bold'

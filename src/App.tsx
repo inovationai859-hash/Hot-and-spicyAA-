@@ -12,11 +12,13 @@ import { ScrollProgressBar } from './components/ScrollProgressBar';
 import { CustomErrorPage } from './components/CustomErrorPage';
 import { InkTransitionHost } from './components/InkTransitionHost';
 import { OrderDrawer } from './components/OrderDrawer';
+import { BookingModal } from './components/BookingModal';
+import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { LazyReveal } from './components/LazyReveal';
 import { getTheme, THEME_CHANGE_EVENT } from './ink/theme';
 import { ComboPack, CartItem } from './types';
 
-// Lazy-load below-the-fold sections and modals so initial bundle parses & mounts rapidly
+// Lazy-load below-the-fold sections and optional customizer so initial bundle mounts rapidly
 const BookMenu = lazy(() =>
   import('./components/BookMenu').then((m) => ({ default: m.BookMenu }))
 );
@@ -31,9 +33,6 @@ const LocationSection = lazy(() =>
 );
 const Footer = lazy(() =>
   import('./components/Footer').then((m) => ({ default: m.Footer }))
-);
-const BookingModal = lazy(() =>
-  import('./components/BookingModal').then((m) => ({ default: m.BookingModal }))
 );
 const ComboCustomizerModal = lazy(() =>
   import('./components/ComboCustomizerModal').then((m) => ({ default: m.ComboCustomizerModal }))
@@ -53,7 +52,6 @@ function MainApp() {
   const { dietaryPreference, updateDietaryPreference } = useAuth();
   const { showToast } = useToast();
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getTheme());
-  const [dialogLocked, setDialogLocked] = useState(false);
 
   const [invalidRoute, setInvalidRoute] = useState<boolean>(() => {
     try {
@@ -84,15 +82,6 @@ function MainApp() {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  useEffect(() => {
-    const onDialogLock = (e: Event) => {
-      const detail = (e as CustomEvent<{ locked?: boolean }>).detail;
-      setDialogLocked(Boolean(detail?.locked));
-    };
-    window.addEventListener('hs:dialog-lock', onDialogLock as EventListener);
-    return () => window.removeEventListener('hs:dialog-lock', onDialogLock as EventListener);
   }, []);
 
   // Native smooth anchor navigation with fixed header offset (zero idle RAF loop)
@@ -163,8 +152,8 @@ function MainApp() {
   }, []);
 
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
-  const [bookingMounted, setBookingMounted] = useState(false);
   const [bookingPrefillType, setBookingPrefillType] = useState<'pool'>('pool');
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [customizerCombo, setCustomizerCombo] = useState<ComboPack | null>(null);
   const [customizerMounted, setCustomizerMounted] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -181,7 +170,6 @@ function MainApp() {
 
   const handleOpenBooking = (_type: 'dining' | 'pool' = 'pool') => {
     setBookingPrefillType('pool');
-    setBookingMounted(true);
     setBookingModalOpen(true);
   };
 
@@ -224,7 +212,6 @@ function MainApp() {
           combo: pseudoCombo,
           quantity: 1,
           variant: item.isVeg ? 'veg' : 'standard',
-          drinkChoice: 'Complimentary Soft Drink',
         },
       ];
     });
@@ -433,14 +420,12 @@ function MainApp() {
       <LazyReveal minHeightClass="min-h-[240px]">
         <Footer
           onOpenBooking={() => handleOpenBooking('pool')}
+          onOpenPrivacyPolicy={() => setPrivacyModalOpen(true)}
         />
       </LazyReveal>
 
       <WhatsAppFloatingButton />
-      <ScrollToTopButton
-        onScrollToTop={scrollToTop}
-        hidden={dialogLocked}
-      />
+      <ScrollToTopButton onScrollToTop={scrollToTop} />
 
       <OrderDrawer
         isOpen={cartOpen}
@@ -451,15 +436,18 @@ function MainApp() {
         onClearCart={handleClearCart}
       />
 
-      <Suspense fallback={null}>
-        {bookingMounted && (
-          <BookingModal
-            isOpen={bookingModalOpen}
-            onClose={handleCloseBooking}
-            prefillType={bookingPrefillType}
-          />
-        )}
+      <BookingModal
+        isOpen={bookingModalOpen}
+        onClose={handleCloseBooking}
+        prefillType={bookingPrefillType}
+      />
 
+      <PrivacyPolicyModal
+        isOpen={privacyModalOpen}
+        onClose={() => setPrivacyModalOpen(false)}
+      />
+
+      <Suspense fallback={null}>
         {(customizerMounted || Boolean(customizerCombo)) && (
           <ComboCustomizerModal
             combo={customizerCombo}

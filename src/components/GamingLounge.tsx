@@ -201,14 +201,10 @@ export const GamingLounge: React.FC<GamingLoungeProps> = ({
           whileInView="visible"
           viewport={VIEWPORT_CONFIG}
         >
-          <TiltGlowCard
-            as="article"
+          <article
             id="gaming-pool"
-            dataInkReveal
-            maxTiltDeg={3.5}
-            hoverLiftPx={5}
-            hoverScale={1.008}
-            className={`group rounded-2xl bg-[rgba(239,229,214,0.96)] dark:bg-[rgba(31,23,16,0.96)] border overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-sm ${
+            data-ink-reveal="true"
+            className={`group hs-feature-card-glow rounded-2xl bg-[rgba(239,229,214,0.96)] dark:bg-[rgba(31,23,16,0.96)] border overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-sm ${
               activeStationHighlight === 'pool'
                 ? 'border-[#8D6613] dark:border-[#D8B467] ring-2 ring-[rgba(141,102,19,0.7)] dark:ring-[rgba(216,180,103,0.7)]'
                 : 'border-[#C2AD93] dark:border-[#3D2F20]'
@@ -268,18 +264,16 @@ export const GamingLounge: React.FC<GamingLoungeProps> = ({
                 </motion.div>
               </div>
 
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ y: -1.5, scale: 1.015 }}
-                whileTap={{ scale: 0.97 }}
                 onClick={() => onOpenBooking('pool')}
-                className="w-full min-h-[48px] px-5 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                className="w-full min-h-[48px] px-5 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-md transition-transform duration-100 hover:-translate-y-0.5 active:scale-[0.98]"
               >
                 <Clock className="w-4 h-4" />
                 <span>Book 8-Ball Pool Slot</span>
-              </motion.button>
+              </button>
             </div>
-          </TiltGlowCard>
+          </article>
         </motion.div>
 
         {/* Interactive 3D 8-Ball Lounge Preview */}

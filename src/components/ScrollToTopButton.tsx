@@ -12,7 +12,17 @@ export const ScrollToTopButton: React.FC<ScrollToTopButtonProps> = ({
   hidden = false,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
+  const [dialogLocked, setDialogLocked] = useState(false);
   const prefersReducedMotion = useReducedMotion() ?? false;
+
+  useEffect(() => {
+    const onDialogLock = (e: Event) => {
+      const detail = (e as CustomEvent<{ locked?: boolean }>).detail;
+      setDialogLocked(Boolean(detail?.locked));
+    };
+    window.addEventListener('hs:dialog-lock', onDialogLock as EventListener);
+    return () => window.removeEventListener('hs:dialog-lock', onDialogLock as EventListener);
+  }, []);
 
   useEffect(() => {
     let debounceTimer = 0;
@@ -71,7 +81,7 @@ export const ScrollToTopButton: React.FC<ScrollToTopButtonProps> = ({
     };
   }, []);
 
-  const shouldRender = isVisible && !hidden;
+  const shouldRender = isVisible && !hidden && !dialogLocked;
 
   return (
     <AnimatePresence>
