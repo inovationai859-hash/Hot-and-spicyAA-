@@ -83,7 +83,7 @@
         "customerName": { "type": "string", "maxLength": 100 },
         "phone": { "type": "string", "maxLength": 20 },
         "address": { "type": "string", "maxLength": 250 },
-        "diningMode": { "type": "string", "enum": ["dine-in", "takeaway"] },
+        "diningMode": { "type": "string", "enum": ["dine-in", "takeaway", "delivery"] },
         "itemsSummary": { "type": "string", "maxLength": 2000 },
         "subtotal": { "type": "number" },
         "status": { "type": "string", "enum": ["Pending", "Preparing", "Ready", "Completed", "Delivered", "Cancelled"] },

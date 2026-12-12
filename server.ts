@@ -14,6 +14,7 @@ import {
   parseStrictNonNegativeNumber,
   resolveNonNegativeRate,
   getIstDateString,
+  normalizeDiningMode,
 } from './src/lib/orderNormalizer.ts';
 import {
   DEFAULT_CATALOG_ITEMS,
@@ -25,6 +26,7 @@ import {
   getIstMinutesOfDay,
   getOrderingCutoffLabel,
   isOrderingClosedAfterCutoff,
+  normalizeVenueAddress,
   type CatalogItem,
   type GamingRates,
   type VenueSettings,
@@ -124,7 +126,7 @@ function renderSanitizedErrorHtml(statusCode: 404 | 500): string {
       <button type="button" class="btn-sec" onclick="if(window.history.length>1){window.history.back()}else{window.location.href='/'}">Go Back</button>
       <a class="btn" href="/">Back to Home</a>
     </div>
-    <div class="foot">Boropara More, Dingalhat, Near Azdan Moto Hub, Bansberia · +91 7605857713</div>
+    <div class="foot">Boropara More, Dingalhat, Bansberia · +91 7605857713</div>
   </main>
 </body>
 </html>`;
@@ -693,7 +695,7 @@ interface AdminOrder {
   customerName: string;
   phone: string;
   address: string;
-  diningMode: 'dine-in' | 'takeaway';
+  diningMode: 'dine-in' | 'takeaway' | 'delivery';
   itemsSummary: string;
   subtotal: number;
   status: 'Pending' | 'Preparing' | 'Ready' | 'Completed' | 'Cancelled';
@@ -878,10 +880,7 @@ function sanitizeVenueSettings(raw: any): VenueSettings {
       typeof raw.whatsappNumber === 'string' && raw.whatsappNumber.trim()
         ? raw.whatsappNumber.trim().slice(0, 32)
         : DEFAULT_VENUE_SETTINGS.whatsappNumber,
-    address:
-      typeof raw.address === 'string' && raw.address.trim()
-        ? raw.address.trim().slice(0, 220)
-        : DEFAULT_VENUE_SETTINGS.address,
+    address: normalizeVenueAddress(raw.address),
     instagramHandle: cleanHandle,
     instagramUrl: isValidExternalHttpUrl(raw.instagramUrl)
       ? raw.instagramUrl.trim()
@@ -1247,7 +1246,7 @@ function loadStore() {
             customerName: nameDec.value || 'Guest',
             phone: phoneDec.value,
             address: addrDec.value,
-            diningMode: o.diningMode === 'dine-in' ? ('dine-in' as const) : ('takeaway' as const),
+            diningMode: normalizeDiningMode(o.diningMode),
             itemsSummary: String(o.itemsSummary || ''),
             subtotal: Number(o.subtotal) || 0,
             status: o.status || 'Pending',
@@ -1330,6 +1329,9 @@ function loadStore() {
       venueSettings = sanitizeVenueSettings(raw.venueSettings);
       if (venueSettings.kitchenLastOrder === '9:30 PM') {
         venueSettings.kitchenLastOrder = DEFAULT_VENUE_SETTINGS.kitchenLastOrder;
+        needsResave = true;
+      }
+      if (raw.venueSettings.address !== venueSettings.address) {
         needsResave = true;
       }
     }
@@ -2354,6 +2356,7 @@ app.get('/api/admin/stats', requireAdmin, (_req: Request, res: Response) => {
     cancelledOrdersCount: mockOrders.filter((o) => o.status === 'Cancelled').length,
     dineInCount: activeOrders.filter((o) => o.diningMode === 'dine-in').length,
     takeawayCount: activeOrders.filter((o) => o.diningMode === 'takeaway').length,
+    deliveryCount: activeOrders.filter((o) => o.diningMode === 'delivery').length,
     activeBookings: mockReservations.filter((b) => b.status === 'Confirmed').length,
     totalBookings: mockReservations.length,
     totalCustomers: uniqueCustomers.size,
@@ -2386,6 +2389,7 @@ app.post('/api/admin/orders', requireAdmin, (req: Request, res: Response) => {
     ? status
     : 'Pending';
 
+  const resolvedMode = normalizeDiningMode(diningMode);
   const newOrder: AdminOrder = {
     id: orderId,
     userId: 'counter',
@@ -2394,10 +2398,12 @@ app.post('/api/admin/orders', requireAdmin, (req: Request, res: Response) => {
     address:
       typeof address === 'string' && address.trim()
         ? address.trim()
-        : diningMode === 'dine-in'
+        : resolvedMode === 'dine-in'
         ? 'Lounge Table'
+        : resolvedMode === 'delivery'
+        ? 'Delivery Address'
         : 'Takeaway Counter',
-    diningMode: diningMode === 'dine-in' ? 'dine-in' : 'takeaway',
+    diningMode: resolvedMode,
     itemsSummary: cleanItems,
     subtotal: cleanSubtotal,
     status: validStatus,
@@ -2586,7 +2592,7 @@ function buildAggregatedCustomers(): AggregatedCustomer[] {
         name: name || 'Walk-In Guest',
         email: 'Guest Checkout',
         phone: phone || 'Not provided',
-        address: address || 'Boropara More, Dingalhat, Near Azdan Moto Hub, Bansberia',
+        address: address || DEFAULT_VENUE_SETTINGS.address,
         is18Plus: true,
         authProvider: 'guest',
         loyaltyTier: 'Guest',
@@ -3213,6 +3219,7 @@ app.post('/api/orders', (req: Request, res: Response) => {
   const cleanPhone = typeof phone === 'string' ? phone.trim().slice(0, 20) : '';
   const cleanAddress = typeof address === 'string' ? address.trim().slice(0, 250) : '';
   const cleanItems = typeof itemsSummary === 'string' ? itemsSummary.trim().slice(0, 2000) : '';
+  const resolvedMode = normalizeDiningMode(diningMode);
 
   if (!cleanName || !cleanPhone) {
     return res.status(400).json({ error: 'Customer name and phone are required' });
@@ -3220,8 +3227,11 @@ app.post('/api/orders', (req: Request, res: Response) => {
   if (cleanPhone.replace(/\D/g, '').length < 10) {
     return res.status(400).json({ error: 'Please provide a valid 10-digit phone number.' });
   }
-  if (!cleanAddress) {
-    return res.status(400).json({ error: 'Delivery address or dining table is required' });
+  if (!cleanAddress && resolvedMode === 'delivery') {
+    return res.status(400).json({ error: 'Delivery address is required for home delivery orders.' });
+  }
+  if (!cleanAddress && resolvedMode === 'dine-in') {
+    return res.status(400).json({ error: 'Dining table is required for dine-in orders.' });
   }
   if (!cleanItems) {
     return res.status(400).json({ error: 'Order items cannot be empty' });
@@ -3234,6 +3244,8 @@ app.post('/api/orders', (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Order subtotal must be between ₹0 and ₹5,00,000.' });
   }
 
+  const storedAddress = cleanAddress || 'Takeaway Counter';
+
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
   const uid = verifyCustomerToken(token) || 'guest';
@@ -3244,8 +3256,8 @@ app.post('/api/orders', (req: Request, res: Response) => {
     userId: uid,
     customerName: cleanName,
     phone: cleanPhone,
-    address: cleanAddress,
-    diningMode: diningMode === 'dine-in' ? 'dine-in' : 'takeaway',
+    address: storedAddress,
+    diningMode: resolvedMode,
     itemsSummary: cleanItems,
     subtotal: Math.round(parsedSubtotal),
     status: 'Pending',
@@ -3265,7 +3277,7 @@ app.post('/api/orders', (req: Request, res: Response) => {
         userUpdated = true;
       }
     }
-    if (cleanAddress && (!matchedUser.address || newOrder.diningMode !== 'dine-in')) {
+    if (cleanAddress && (!matchedUser.address || newOrder.diningMode === 'delivery')) {
       const formattedAddr = cleanAddress.slice(0, 250);
       if (matchedUser.address !== formattedAddr) {
         matchedUser.address = formattedAddr;

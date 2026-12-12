@@ -495,7 +495,12 @@ export const LoyaltyRewards: React.FC<LoyaltyRewardsProps> = ({
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-[#F0F9FF]">Order #{o.id}</span>
                       <span className="text-[10px] text-[#BAE6FD]">
-                        ₹{o.subtotal} · {o.diningMode === 'dine-in' ? 'Dine-In' : 'Takeaway'}
+                        ₹{o.subtotal} ·{' '}
+                        {o.diningMode === 'dine-in'
+                          ? 'Dine-In'
+                          : o.diningMode === 'delivery'
+                          ? 'Delivery'
+                          : 'Takeaway'}
                       </span>
                     </div>
                     <span className="text-[10px] text-[rgba(186,230,253,0.75)] block mt-0.5">

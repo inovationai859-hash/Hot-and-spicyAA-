@@ -52,13 +52,22 @@ export const DEFAULT_VENUE_SETTINGS: VenueSettings = {
   closingTime: '10:00 PM',
   kitchenLastOrder: '10:00 PM',
   whatsappNumber: '+91 7605857713',
-  address:
-    'Boropara More, Dingalhat, Near Azdan Moto Hub, Bansberia, Hooghly, West Bengal – 712502',
+  address: 'Boropara More, Dingalhat, Bansberia',
   instagramHandle: '@hotandspicy_aa',
   instagramUrl: 'https://instagram.com/hotandspicy_aa',
   youtubeUrl: 'https://www.youtube.com/@Hotandspicyaa',
   facebookUrl: 'https://www.facebook.com/profile.php?id=61594005043419',
 };
+
+export function normalizeVenueAddress(rawAddress: unknown): string {
+  const trimmed = typeof rawAddress === 'string' ? rawAddress.trim() : '';
+  if (!trimmed) return DEFAULT_VENUE_SETTINGS.address;
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('azdan') || lower.includes('moto hub')) {
+    return DEFAULT_VENUE_SETTINGS.address;
+  }
+  return trimmed.slice(0, 220);
+}
 
 export function normalizeWhatsAppDigits(rawNumber?: string): string {
   const digits = String(rawNumber || DEFAULT_VENUE_SETTINGS.whatsappNumber).replace(/\D/g, '');

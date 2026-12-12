@@ -28,12 +28,13 @@ import {
   DEFAULT_VENUE_SETTINGS,
   getOrderingCutoffLabel,
   isOrderingClosedAfterCutoff,
+  normalizeVenueAddress,
   type CatalogImageKey,
   type CatalogItem,
   type GamingRates,
   type VenueSettings,
 } from './venueCatalog';
-import { resolveNonNegativeRate } from './orderNormalizer';
+import { normalizeDiningMode, resolveNonNegativeRate } from './orderNormalizer';
 import { calculateLoyaltyFromOrders, LOYALTY_REWARDS_CATALOG } from './loyalty';
 import {
   MAX_FIRESTORE_IMAGE_URL_CHARS,
@@ -423,7 +424,7 @@ function sanitizeVenueSettings(raw?: Partial<VenueSettings> | null): VenueSettin
     whatsappNumber: String(merged.whatsappNumber || DEFAULT_VENUE_SETTINGS.whatsappNumber)
       .trim()
       .slice(0, 30),
-    address: String(merged.address || DEFAULT_VENUE_SETTINGS.address).trim().slice(0, 250),
+    address: normalizeVenueAddress(merged.address),
     instagramHandle: String(merged.instagramHandle || DEFAULT_VENUE_SETTINGS.instagramHandle)
       .trim()
       .slice(0, 60),
@@ -1172,7 +1173,7 @@ export async function fetchAdminDashboardFromFirestore(
           customerName: String(o.customerName || 'Guest'),
           phone: String(o.phone || ''),
           address: String(o.address || ''),
-          diningMode: o.diningMode === 'dine-in' ? ('dine-in' as const) : ('takeaway' as const),
+          diningMode: normalizeDiningMode(o.diningMode),
           itemsSummary: String(o.itemsSummary || ''),
           subtotal: Math.max(0, Number(o.subtotal) || 0),
           status: normalizeOrderStatus(o.status),
@@ -1314,16 +1315,21 @@ export async function createWalkInOrderInFirestore(payload: {
   customerName: string;
   phone: string;
   address: string;
-  diningMode: 'dine-in' | 'takeaway';
+  diningMode: 'dine-in' | 'takeaway' | 'delivery';
   itemsSummary: string;
   subtotal: number;
   status: 'Pending' | 'Preparing' | 'Completed';
 }): Promise<AdminOrderRecord> {
   const orderId = `HSW${Date.now().toString(36).toUpperCase()}`;
   const nowIso = new Date().toISOString().slice(0, 50);
+  const resolvedMode = normalizeDiningMode(payload.diningMode);
   const safeAddress =
     payload.address.trim() ||
-    (payload.diningMode === 'dine-in' ? 'Lounge Table' : 'Counter Pickup');
+    (resolvedMode === 'dine-in'
+      ? 'Lounge Table'
+      : resolvedMode === 'delivery'
+      ? 'Delivery Address'
+      : 'Takeaway Counter');
 
   const docData = {
     id: orderId,
@@ -1331,7 +1337,7 @@ export async function createWalkInOrderInFirestore(payload: {
     customerName: payload.customerName.trim().slice(0, 100),
     phone: payload.phone.trim().slice(0, 20),
     address: safeAddress.slice(0, 250),
-    diningMode: payload.diningMode === 'dine-in' ? ('dine-in' as const) : ('takeaway' as const),
+    diningMode: resolvedMode,
     itemsSummary: payload.itemsSummary.slice(0, 2000),
     subtotal: Math.max(0, Math.min(500000, Math.round(Number(payload.subtotal) || 0))),
     status: payload.status,
@@ -1410,7 +1416,7 @@ export async function fetchCustomerSessionFromFirestore(
         customerName: String(o.customerName || 'Guest'),
         phone: String(o.phone || ''),
         address: String(o.address || ''),
-        diningMode: o.diningMode === 'dine-in' ? ('dine-in' as const) : ('takeaway' as const),
+        diningMode: normalizeDiningMode(o.diningMode),
         itemsSummary: String(o.itemsSummary || ''),
         subtotal: Math.max(0, Number(o.subtotal) || 0),
         status: normalizeOrderStatus(o.status),
@@ -1637,9 +1643,14 @@ export async function createCustomerOrderInFirestore(
       : `ORD${Date.now().toString(36).toUpperCase()}`;
   const resolvedUid = uid && VALID_FIRESTORE_ID.test(uid) ? uid : 'guest';
   const createdAt = new Date().toISOString().slice(0, 50);
+  const resolvedMode = normalizeDiningMode(order.diningMode);
   const safeAddress =
     String(order.address || '').trim() ||
-    (order.diningMode === 'dine-in' ? 'Lounge Table' : 'Takeaway Counter');
+    (resolvedMode === 'dine-in'
+      ? 'Lounge Table'
+      : resolvedMode === 'delivery'
+      ? 'Delivery Address'
+      : 'Takeaway Counter');
   const cleanEmail = String(email || '').trim().slice(0, 120);
 
   const docData: Record<string, unknown> = {
@@ -1649,7 +1660,7 @@ export async function createCustomerOrderInFirestore(
     customerName: String(order.customerName || 'Hot & Spicy Guest').trim().slice(0, 100),
     phone: String(order.phone || '').trim().slice(0, 20),
     address: safeAddress.slice(0, 250),
-    diningMode: order.diningMode === 'dine-in' ? 'dine-in' : 'takeaway',
+    diningMode: resolvedMode,
     itemsSummary: String(order.itemsSummary || '').slice(0, 2000),
     subtotal: Math.max(0, Math.min(500000, Math.round(Number(order.subtotal) || 0))),
     status: 'Pending',

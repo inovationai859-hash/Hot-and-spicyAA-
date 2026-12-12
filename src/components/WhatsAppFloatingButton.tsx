@@ -11,7 +11,7 @@ export const WhatsAppFloatingButton: React.FC = () => {
   const whatsappDigits = normalizeWhatsAppDigits(venueSettings.whatsappNumber);
   const operatingHours = formatOperatingHours(venueSettings);
   const defaultMessage = encodeURIComponent(
-    `Hello Hot & Spicy! I would like to inquire about 8-Ball Pool or food orders (Admin ${venueSettings.whatsappNumber}).`
+    `Hello Hot & Spicy (${venueSettings.address})! I would like to inquire about 8-Ball Pool or food orders.`
   );
   const whatsappUrl = `https://wa.me/${whatsappDigits}?text=${defaultMessage}`;
 

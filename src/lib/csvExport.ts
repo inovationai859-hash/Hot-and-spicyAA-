@@ -31,7 +31,7 @@ export interface CsvOrderRecord {
   customerEmail?: string;
   phone: string;
   address: string;
-  diningMode: 'dine-in' | 'takeaway' | string;
+  diningMode: 'dine-in' | 'takeaway' | 'delivery' | string;
   itemsSummary: string;
   subtotal: number;
   status: string;
@@ -196,7 +196,11 @@ export function buildCustomersAndOrdersCsv(
         o.phone,
         o.address,
         accountType,
-        o.diningMode === 'dine-in' ? 'Dine-In' : 'Takeaway',
+        o.diningMode === 'dine-in'
+          ? 'Dine-In'
+          : o.diningMode === 'delivery'
+          ? 'Delivery'
+          : 'Takeaway',
         o.itemsSummary,
         Number(o.subtotal) || 0,
         o.status,

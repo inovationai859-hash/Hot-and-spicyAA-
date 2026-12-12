@@ -145,6 +145,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       `*HOT & SPICY - 8-BALL POOL BOOKING*\n` +
       `Experience: ${experienceLabel}\n` +
       `Pool Duration: ${poolDurationLabel}\n` +
+      `Venue: ${venueSettings.address}\n` +
       `--------------------------------\n` +
       `Name: ${trimmedName}\n` +
       `WhatsApp: ${formattedPhone}\n` +

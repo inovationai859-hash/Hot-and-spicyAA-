@@ -81,7 +81,7 @@ export interface UserOrderRecord {
   customerName: string;
   phone: string;
   address: string;
-  diningMode: 'dine-in' | 'takeaway';
+  diningMode: 'dine-in' | 'takeaway' | 'delivery';
   itemsSummary: string;
   subtotal: number;
   status?: 'Pending' | 'Preparing' | 'Ready' | 'Completed' | 'Delivered' | 'Cancelled';

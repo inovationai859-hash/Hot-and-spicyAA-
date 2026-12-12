@@ -209,12 +209,24 @@ export default async (req: Request): Promise<Response> => {
 
       const customerName = String(body.customerName || '').trim();
       const phone = String(body.phone || '').trim();
-      const address = String(body.address || '').trim();
+      const rawAddress = String(body.address || '').trim();
+      const resolvedDiningMode =
+        body.diningMode === 'delivery'
+          ? 'delivery'
+          : body.diningMode === 'takeaway'
+          ? 'takeaway'
+          : 'dine-in';
+      const address = rawAddress || (resolvedDiningMode === 'takeaway' ? 'Takeaway Counter' : '');
       const subtotal = Number(body.subtotal ?? 0);
 
       if (!customerName || !phone || !address) {
         return jsonResponse(
-          { error: 'Customer name, phone number, and table or address details are required.' },
+          {
+            error:
+              resolvedDiningMode === 'delivery'
+                ? 'Customer name, phone number, and delivery address are required.'
+                : 'Customer name, phone number, and table details are required.',
+          },
           400
         );
       }
@@ -237,7 +249,7 @@ export default async (req: Request): Promise<Response> => {
             customerName,
             phone,
             address,
-            diningMode: body.diningMode === 'takeaway' ? 'takeaway' : 'dine-in',
+            diningMode: resolvedDiningMode,
             itemsSummary: String(body.itemsSummary || ''),
             subtotal,
             status: normalizeOrderStatus('Pending'),

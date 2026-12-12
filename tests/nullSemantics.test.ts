@@ -763,11 +763,11 @@ describe('API NULL-Semantics, Direct Admin Auth, Google Sign-Up 18+ Gate & Error
     expect(backfillCust.address).toBe('Boropara More, Bansberia');
   });
 
-  it('exposes updated Boropara More, Dingalhat, Near Azdan Moto Hub address, 10:00 PM last order, and Facebook URL in defaults', async () => {
+  it('exposes updated Boropara More, Dingalhat, Bansberia address, 10:00 PM last order, and Facebook URL in defaults', async () => {
     const catRes = await request(app).get('/api/catalog');
     expect(catRes.status).toBe(200);
     expect(catRes.body.venueSettings.kitchenLastOrder).toBe('10:00 PM');
-    expect(catRes.body.venueSettings.address).toContain('Boropara More, Dingalhat, Near Azdan Moto Hub');
+    expect(catRes.body.venueSettings.address).toBe('Boropara More, Dingalhat, Bansberia');
     expect(catRes.body.venueSettings.facebookUrl).toBe(
       'https://www.facebook.com/profile.php?id=61594005043419'
     );
@@ -1007,6 +1007,43 @@ describe('API NULL-Semantics, Direct Admin Auth, Google Sign-Up 18+ Gate & Error
     expect(blockedPoolRes.status).toBe(403);
     expect(blockedPoolRes.body.closed).toBe(true);
     expect(blockedPoolRes.body.kitchenLastOrder).toBe('10:00 PM');
+  });
+
+  it('allows takeaway orders without customer address while requiring address for delivery orders', async () => {
+    const takeawayRes = await request(app).post('/api/orders').send({
+      customerName: 'Pickup Guest',
+      phone: '+91 9876501234',
+      diningMode: 'takeaway',
+      itemsSummary: '1. Crispy Chicken Momos x1 - ₹150',
+      subtotal: 150,
+      is18Confirmed: true,
+    });
+    expect(takeawayRes.status).toBe(200);
+    expect(takeawayRes.body.details.diningMode).toBe('takeaway');
+    expect(takeawayRes.body.details.address).toBe('Takeaway Counter');
+
+    const missingDeliveryAddrRes = await request(app).post('/api/orders').send({
+      customerName: 'Delivery Guest',
+      phone: '+91 9876501234',
+      diningMode: 'delivery',
+      itemsSummary: '1. Tandoor Delight Combo x1 - ₹449',
+      subtotal: 449,
+      is18Confirmed: true,
+    });
+    expect(missingDeliveryAddrRes.status).toBe(400);
+
+    const deliveryRes = await request(app).post('/api/orders').send({
+      customerName: 'Delivery Guest',
+      phone: '+91 9876501234',
+      address: 'Boropara More, Dingalhat, Bansberia',
+      diningMode: 'delivery',
+      itemsSummary: '1. Tandoor Delight Combo x1 - ₹449',
+      subtotal: 449,
+      is18Confirmed: true,
+    });
+    expect(deliveryRes.status).toBe(200);
+    expect(deliveryRes.body.details.diningMode).toBe('delivery');
+    expect(deliveryRes.body.details.address).toBe('Boropara More, Dingalhat, Bansberia');
   });
 });
 

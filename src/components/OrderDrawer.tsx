@@ -61,7 +61,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
   const [customerAddress, setCustomerAddress] = useState('');
   const [selectedTable, setSelectedTable] = useState<number | null>(null);
   const [takeawayTime, setTakeawayTime] = useState('ASAP');
-  const [diningMode, setDiningMode] = useState<'dine-in' | 'takeaway'>('dine-in');
+  const [diningMode, setDiningMode] = useState<'dine-in' | 'takeaway' | 'delivery'>('dine-in');
   const [is18Confirmed, setIs18Confirmed] = useState(false);
   const [orderError, setOrderError] = useState('');
 
@@ -106,6 +106,8 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
     }
 
     const isDineIn = diningMode === 'dine-in';
+    const isTakeaway = diningMode === 'takeaway';
+    const isDelivery = diningMode === 'delivery';
     const trimmedAddress = customerAddress.trim();
 
     if (isDineIn) {
@@ -113,7 +115,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
         setOrderError('Please select your dining table number (Table 1 to Table 6).');
         return;
       }
-    } else if (!trimmedAddress) {
+    } else if (isDelivery && !trimmedAddress) {
       setOrderError('Please enter your delivery address.');
       return;
     }
@@ -124,7 +126,11 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
     }
 
     const formattedPhone = `+91 ${cleanPhone}`;
-    const storedLocation = isDineIn ? `Dine-In Lounge — Table ${selectedTable}` : trimmedAddress;
+    const storedLocation = isDineIn
+      ? `Dine-In Lounge — Table ${selectedTable}`
+      : isDelivery
+      ? trimmedAddress
+      : 'Takeaway Counter';
     const orderRef = `ORD${Date.now().toString(36).toUpperCase()}`;
 
     const itemsSummary = items
@@ -165,6 +171,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
         `Order Ref: #${orderRef}\n` +
         `Mode: Dine-In / Lounge\n` +
         `Table No: Table ${selectedTable}\n` +
+        `Venue: ${venueSettings.address}\n` +
         `--------------------------------\n` +
         `Customer: ${trimmedName}\n` +
         `WhatsApp No: ${formattedPhone}\n` +
@@ -174,9 +181,24 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
         `--------------------------------\n` +
         `*TOTAL PAYABLE: ₹${subtotal}*\n` +
         `Kitchen Last Order ${venueSettings.kitchenLastOrder}`
-      : `*HOT & SPICY - TAKEAWAY / DELIVERY ORDER*\n` +
+      : isTakeaway
+      ? `*HOT & SPICY - TAKEAWAY ORDER*\n` +
         `Order Ref: #${orderRef}\n` +
-        `Mode: Takeaway / Delivery\n` +
+        `Mode: Takeaway (Self Pickup)\n` +
+        `Pickup Time: ${takeawayTimeSummary}\n` +
+        `Pickup Venue: ${venueSettings.address}\n` +
+        `--------------------------------\n` +
+        `Customer: ${trimmedName}\n` +
+        `WhatsApp No: ${formattedPhone}\n` +
+        `18+ Confirmed: YES\n` +
+        `--------------------------------\n` +
+        `ITEMS:\n${itemsSummary}\n` +
+        `--------------------------------\n` +
+        `*TOTAL PAYABLE: ₹${subtotal}*\n` +
+        `Kitchen Last Order ${venueSettings.kitchenLastOrder}`
+      : `*HOT & SPICY - DELIVERY ORDER*\n` +
+        `Order Ref: #${orderRef}\n` +
+        `Mode: Home Delivery\n` +
         `Order Time: ${takeawayTimeSummary}\n` +
         `--------------------------------\n` +
         `Customer: ${trimmedName}\n` +
@@ -187,7 +209,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
         `ITEMS:\n${itemsSummary}\n` +
         `--------------------------------\n` +
         `*TOTAL PAYABLE: ₹${subtotal}*\n` +
-        `${venueSettings.address} · Kitchen Last Order ${venueSettings.kitchenLastOrder}`;
+        `From: ${venueSettings.address} · Kitchen Last Order ${venueSettings.kitchenLastOrder}`;
 
     // Save order in background (keepalive) so WhatsApp opens synchronously inside user gesture
     void saveOrderRecord({
@@ -209,7 +231,9 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
     showToast({
       variant: 'success',
       title: 'Opening WhatsApp',
-      description: `${isDineIn ? `Table ${selectedTable}` : 'Takeaway / Delivery'} · ₹${subtotal}`,
+      description: `${
+        isDineIn ? `Table ${selectedTable}` : isDelivery ? 'Delivery' : 'Takeaway'
+      } · ₹${subtotal}`,
       durationMs: 5000,
       action: {
         label: 'Open WhatsApp',
@@ -421,14 +445,15 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                         <label className="block text-[11px] uppercase tracking-wider text-neutral-700 font-semibold mb-1.5">
                           Dining Mode
                         </label>
-                        <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-xs">
                           <button
                             type="button"
                             onClick={() => {
                               setDiningMode('dine-in');
                               setOrderError('');
                             }}
-                            className={`min-h-[42px] px-3 rounded-xl border font-bold cursor-pointer ${
+                            aria-pressed={diningMode === 'dine-in'}
+                            className={`min-h-[42px] px-2 rounded-xl border font-bold cursor-pointer leading-tight ${
                               diningMode === 'dine-in'
                                 ? 'border-black bg-black text-white'
                                 : 'border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black'
@@ -442,13 +467,29 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                               setDiningMode('takeaway');
                               setOrderError('');
                             }}
-                            className={`min-h-[42px] px-3 rounded-xl border font-bold cursor-pointer ${
+                            aria-pressed={diningMode === 'takeaway'}
+                            className={`min-h-[42px] px-2 rounded-xl border font-bold cursor-pointer ${
                               diningMode === 'takeaway'
                                 ? 'border-black bg-black text-white'
                                 : 'border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black'
                             }`}
                           >
-                            Takeaway / Delivery
+                            Takeaway
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDiningMode('delivery');
+                              setOrderError('');
+                            }}
+                            aria-pressed={diningMode === 'delivery'}
+                            className={`min-h-[42px] px-2 rounded-xl border font-bold cursor-pointer ${
+                              diningMode === 'delivery'
+                                ? 'border-black bg-black text-white'
+                                : 'border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black'
+                            }`}
+                          >
+                            Delivery
                           </button>
                         </div>
                       </div>
@@ -503,6 +544,34 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                             }}
                           />
                         </div>
+                      ) : diningMode === 'takeaway' ? (
+                        <>
+                          <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-start gap-2.5 text-xs">
+                            <MapPin className="w-4 h-4 text-black shrink-0 mt-0.5" />
+                            <div>
+                              <span className="font-bold text-black block">
+                                Self-Pickup Counter
+                              </span>
+                              <span className="text-[11px] text-neutral-700">
+                                {venueSettings.address}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] text-black font-semibold mb-1 flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-neutral-700" />
+                              <span>Pickup Time (Included in WhatsApp)</span>
+                            </label>
+                            <input
+                              type="text"
+                              value={takeawayTime}
+                              onChange={(e) => setTakeawayTime(e.target.value)}
+                              placeholder="ASAP or preferred pickup time"
+                              className="w-full bg-white border border-neutral-300 rounded-xl px-3.5 min-h-[44px] text-base sm:text-xs scroll-my-4 text-black placeholder-neutral-400 focus:outline-none focus:border-black"
+                            />
+                          </div>
+                        </>
                       ) : (
                         <>
                           <div>
@@ -515,7 +584,7 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                               required
                               value={customerAddress}
                               onChange={(e) => setCustomerAddress(e.target.value)}
-                              placeholder="Enter delivery address"
+                              placeholder="Enter full delivery address"
                               className="w-full bg-white border border-neutral-300 rounded-xl px-3.5 min-h-[44px] text-base sm:text-xs scroll-my-4 text-black placeholder-neutral-400 focus:outline-none focus:border-black"
                             />
                           </div>
@@ -523,13 +592,13 @@ export const OrderDrawer: React.FC<OrderDrawerProps> = ({
                           <div>
                             <label className="block text-[11px] text-black font-semibold mb-1 flex items-center gap-1.5">
                               <Clock className="w-3.5 h-3.5 text-neutral-700" />
-                              <span>Delivery / Pickup Time (Included in WhatsApp)</span>
+                              <span>Delivery Time (Included in WhatsApp)</span>
                             </label>
                             <input
                               type="text"
                               value={takeawayTime}
                               onChange={(e) => setTakeawayTime(e.target.value)}
-                              placeholder="ASAP or preferred time"
+                              placeholder="ASAP or preferred delivery time"
                               className="w-full bg-white border border-neutral-300 rounded-xl px-3.5 min-h-[44px] text-base sm:text-xs scroll-my-4 text-black placeholder-neutral-400 focus:outline-none focus:border-black"
                             />
                           </div>

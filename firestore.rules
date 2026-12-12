@@ -124,7 +124,7 @@ service cloud.firestore {
         && data.customerName is string && data.customerName.size() > 0 && data.customerName.size() <= 100
         && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 20
         && data.address is string && data.address.size() > 0 && data.address.size() <= 250
-        && (!('diningMode' in data) || data.diningMode in ['dine-in', 'takeaway'])
+        && (!('diningMode' in data) || data.diningMode in ['dine-in', 'takeaway', 'delivery'])
         && (!('itemsSummary' in data) || (data.itemsSummary is string && data.itemsSummary.size() <= 2000))
         && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000
         && data.status in ['Pending', 'Preparing', 'Ready', 'Completed', 'Delivered', 'Cancelled']

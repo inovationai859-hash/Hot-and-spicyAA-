@@ -69,6 +69,12 @@ function cleanString(val: unknown): string {
   return typeof val === 'string' ? val.trim() : '';
 }
 
+export function normalizeDiningMode(raw: unknown): 'dine-in' | 'takeaway' | 'delivery' {
+  if (raw === 'dine-in') return 'dine-in';
+  if (raw === 'delivery') return 'delivery';
+  return 'takeaway';
+}
+
 /**
  * Safely normalizes an untyped Firestore/JSON order record without truthiness bugs.
  */
@@ -78,7 +84,7 @@ export function normalizeFirestoreOrder(
   fallbackProfile?: { uid?: string; name?: string; phone?: string } | null
 ): UserOrderRecord {
   const parsedSubtotal = parseStrictNonNegativeNumber(raw?.subtotal);
-  const diningMode = raw?.diningMode === 'dine-in' ? 'dine-in' : 'takeaway';
+  const diningMode = normalizeDiningMode(raw?.diningMode);
 
   return {
     id: cleanString(raw?.id) || cleanString(docId),

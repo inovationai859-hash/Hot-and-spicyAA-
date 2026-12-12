@@ -28,7 +28,7 @@ export interface AdminOrderRecord {
   customerName: string;
   phone: string;
   address: string;
-  diningMode: 'dine-in' | 'takeaway';
+  diningMode: 'dine-in' | 'takeaway' | 'delivery';
   itemsSummary: string;
   subtotal: number;
   status: 'Pending' | 'Preparing' | 'Ready' | 'Completed' | 'Cancelled';
@@ -87,6 +87,7 @@ export interface AdminStatsSummary {
   cancelledOrdersCount: number;
   dineInCount: number;
   takeawayCount: number;
+  deliveryCount: number;
   activeBookings: number;
   totalBookings: number;
   totalCustomers: number;
@@ -552,6 +553,7 @@ export function computeAdminStats(
     cancelledOrdersCount: orders.filter((o) => o.status === 'Cancelled').length,
     dineInCount: nonCancelledOrders.filter((o) => o.diningMode === 'dine-in').length,
     takeawayCount: nonCancelledOrders.filter((o) => o.diningMode === 'takeaway').length,
+    deliveryCount: nonCancelledOrders.filter((o) => o.diningMode === 'delivery').length,
     activeBookings: reservations.filter((r) => r.status === 'Confirmed').length,
     totalBookings: reservations.length,
     totalCustomers: customers.length,

@@ -48,7 +48,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
                 Privacy Policy
               </h2>
               <p className="text-[11px] text-neutral-600">
-                Hot &amp; Spicy · Bansberia, Hooghly
+                Hot &amp; Spicy · {venueSettings.address}
               </p>
             </div>
           </div>
@@ -78,7 +78,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({
             </p>
             <ul className="list-disc pl-5 space-y-1 text-neutral-700">
               <li>
-                <strong className="text-black">Food Orders:</strong> Your name, 10-digit WhatsApp phone number, selected dining table (Table 1–6) or delivery address, order items, and optional preparation notes.
+                <strong className="text-black">Food Orders:</strong> Your name, 10-digit WhatsApp phone number, selected dining table (Table 1–6) for Dine-In, preferred pickup time for Takeaway (no customer address required), or delivery address for Delivery orders, plus order items and optional preparation notes.
               </li>
               <li>
                 <strong className="text-black">8-Ball Pool Bookings:</strong> Your name, 10-digit WhatsApp phone number, session duration (15 or 30 minutes), preferred date and time slot, guest count, and 18+ age confirmation.

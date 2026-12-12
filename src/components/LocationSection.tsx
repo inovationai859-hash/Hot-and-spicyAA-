@@ -95,8 +95,9 @@ export const LocationSection: React.FC = () => {
   const commuteRowItem = createRevealItem({ x: -6, y: 4, duration: 0.22, reduced: prefersReduced });
   const mapPanelVariant = createRevealItem({ y: 12, duration: 0.28, delay: 0.04, reduced: prefersReduced });
 
-  const directMapUrl =
-    'https://www.google.com/maps/search/?api=1&query=Boropara+More+Dingalhat+Near+Azdan+Moto+Hub+Bansberia+Hooghly+West+Bengal';
+  const directMapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    venueSettings.address
+  )}`;
 
   const canRenderInteractiveMap = isNearViewport && Boolean(mapsApiKey) && !quotaExceeded;
 
@@ -263,7 +264,7 @@ export const LocationSection: React.FC = () => {
                       ref={markerRef}
                       position={VENUE_POSITION}
                       onClick={() => setInfoOpen((prev) => !prev)}
-                      title="Hot & Spicy · Boropara More, Dingalhat, Near Azdan Moto Hub, Bansberia"
+                      title={`Hot & Spicy · ${venueSettings.address}`}
                     >
                       <Pin
                         background="#8D6613"

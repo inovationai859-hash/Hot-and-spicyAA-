@@ -165,7 +165,7 @@ export const VideoHero: React.FC<VideoHeroProps> = ({
           />
           <img
             src={REAL_STOREFRONT_PHOTO}
-            alt="Hot & Spicy Restaurant & Café exterior at Boropara More, Dingalhat, Near Azdan Moto Hub, Bansberia"
+            alt="Hot & Spicy Restaurant & Café exterior at Boropara More, Dingalhat, Bansberia"
             width={688}
             height={858}
             loading="eager"
@@ -222,7 +222,7 @@ export const VideoHero: React.FC<VideoHeroProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs uppercase tracking-[0.18em] font-semibold text-[#D8B467] mb-2.5">
             <span>Boropara More, Dingalhat</span>
             <span aria-hidden="true" className="text-[rgba(250,242,230,0.4)]">·</span>
-            <span>Near Azdan Moto Hub, Bansberia</span>
+            <span>Bansberia</span>
           </div>
 
           <h1 className="font-luxury text-3xl min-[380px]:text-4xl sm:text-6xl lg:text-[4.85rem] font-extrabold tracking-tight text-[#FAF2E6] leading-[1.06] text-balance max-w-4xl">
